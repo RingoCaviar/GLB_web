@@ -3,6 +3,7 @@ import '@google/model-viewer-effects';
 import './style.css';
 import './export-panel.css';
 import './render-studio-panel.css';
+import './parameter-presets.css';
 import './sequence-background.css';
 import { folderThumbnailUrl, libraryEntries, models, parentFolder, recentModels } from './model-library.js';
 import { filterLibraryItems } from './library-search.js';
@@ -50,9 +51,10 @@ import { ModelLoadingModule } from './model-loading.js';
 import { ModelViewerLoadingAdapter } from './model-viewer-loading-adapter.js';
 import { APPEARANCE_ORIGINAL_VALUE, AppearanceVariantSelector, appearanceOptionMeta, appearanceOptions } from './appearance-variants.js';
 import { readExportDimensionCapability } from './webgl-capabilities.js';
-import { DEFAULT_SHARED_CAMERA_FRAMING, loadSharedCameraFraming, saveSharedCameraFraming } from './shared-camera-framing.js';
+import { DEFAULT_SHARED_CAMERA_FRAMING, loadSharedCameraFraming, sanitizeSharedCameraFraming, saveSharedCameraFraming } from './shared-camera-framing.js';
 import { applyBuildingCorrection, applyViewerCameraFraming } from './camera-framing-application.js';
 import { applyVerticalLensShift, verticalLensShiftCapability } from './vertical-lens-shift.js';
+import { bindParameterPresetPanel, parameterPresetPanel, parameterPresetTrigger } from './parameter-presets.js';
 
 // High-resolution exports must not be dynamically downscaled by model-viewer.
 customElements.get('model-viewer').minimumRenderScale = 1;
@@ -290,7 +292,9 @@ document.querySelector('#app').innerHTML = `
           ${settingsCategoryButton('post', '后处理')}
           ${settingsCategoryButton('lighting', '灯光')}
           ${settingsCategoryButton('material', '材质')}
+          ${parameterPresetTrigger}
         </nav>
+        ${parameterPresetPanel}
         <div class="model-panel-scroll">
           <div class="model-parameters">
             <p class="model-panel-empty" id="modelPanelEmpty" hidden>选择上方的参数类别。</p>
@@ -438,6 +442,11 @@ const generateThumbnailButton = document.querySelector('#generateThumbnail');
 const contextMenuHint = document.querySelector('#contextMenuHint');
 const renderStudio = new RenderStudio(viewer, document.querySelector('#renderStudio'), { onMessage: showMessage });
 const appearanceVariantSelector = new AppearanceVariantSelector(viewer, document.querySelector('#appearanceVariants'));
+const presets = bindParameterPresetPanel({
+  capture: captureParameterPreset,
+  apply: applyParameterPreset,
+  onSaved: (name) => showMessage(`已保存「${name}」。`, 'success'),
+});
 const modelPanel = document.querySelector('#modelPanel');
 const modelPanelScroll = modelPanel.querySelector('.model-panel-scroll');
 const exportSettings = modelPanel.querySelector('#exportSettings');
@@ -447,20 +456,23 @@ const settingsCategoryButtons = [...modelPanel.querySelectorAll('[data-settings-
 const settingsCategoryPanels = [...modelPanel.querySelectorAll('[data-settings-category-panel]')];
 let activeSettingsCategory = null;
 let previewCaptureActive = false;
+let applyingParameterPreset = false;
 
 function syncSettingsAvailability() {
+  const previewLocked = previewCaptureActive || applyingParameterPreset;
   for (const panel of settingsCategoryPanels) {
     const category = panel.dataset.settingsCategoryPanel;
     const active = category === activeSettingsCategory;
-    panel.inert = !active || previewCaptureActive;
+    panel.inert = !active || previewLocked;
     panel.hidden = !active;
     panel.setAttribute('aria-hidden', String(!active));
   }
+  viewer.inert = previewLocked;
+  presets.setAvailable(!previewLocked && state.mode === 'model' && state.loaded && status.classList.contains('ready'));
 }
 
 function setPreviewCaptureActive(active) {
   previewCaptureActive = active;
-  viewer.inert = active;
   syncSettingsAvailability();
 }
 
@@ -917,6 +929,7 @@ function closeModelLibrary() {
 
 function switchMode(mode) {
   if (!['model', 'sequence'].includes(mode) || state.mode === mode) return;
+  presets.close();
   state.mode = mode;
   state.libraryQuery = '';
   state.selectedModelIds.clear();
@@ -950,6 +963,7 @@ function switchMode(mode) {
     sequenceBackground.setReady(false);
     sequenceViewer.unload();
   }
+  syncSettingsAvailability();
   renderModelLibrary();
 }
 
@@ -1043,6 +1057,7 @@ async function downloadSequenceFrame() {
 
 async function resetModelRuntime() {
   state.loaded = false;
+  syncSettingsAvailability();
   clearCameraResetUndo();
   showCameraMessage('');
   showMessage('', '', exportStatus);
@@ -1057,14 +1072,7 @@ async function resetModelRuntime() {
   modelBounds = null;
   currentMinimumRadius = 0.000001;
   lastSafeRadius = 1;
-  pendingZoomRadius = null;
-  activeTouches.clear();
-  pinchStart = null;
-  cancelAnimationFrame(zoomFrame);
-  cancelAnimationFrame(cameraSyncFrame);
-  zoomFrame = 0;
-  cameraApplySequence++;
-  cameraSyncSequence++;
+  clearPendingCameraInteraction();
   resetTextureQuality(viewer);
   renderStudio.unloadModel();
   appearanceVariantSelector.unloadModel();
@@ -1111,6 +1119,7 @@ async function prepareLoadedModel(model) {
   await renderStudio.loadModel(model.id);
   appearanceVariantSelector.loadModel(model);
   setStatus(model.name, 'ready');
+  syncSettingsAvailability();
   setCameraControlsDisabled(false);
   setVerticalShiftAvailable(shiftCapability.available);
   exportButton.disabled = false;
@@ -1378,6 +1387,17 @@ let lastZoomInputAt = -Infinity;
 const activeTouches = new Map();
 let pinchStart = null;
 
+function clearPendingCameraInteraction() {
+  pendingZoomRadius = null;
+  activeTouches.clear();
+  pinchStart = null;
+  cancelAnimationFrame(zoomFrame);
+  cancelAnimationFrame(cameraSyncFrame);
+  zoomFrame = 0;
+  cameraApplySequence++;
+  cameraSyncSequence++;
+}
+
 function liveRadius() {
   const radius = viewer.getCameraOrbit().radius;
   return Number.isFinite(radius) && radius > 0 ? radius : state.radius;
@@ -1459,7 +1479,7 @@ viewer.addEventListener('keydown', (event) => {
 }, { capture: true });
 
 async function focusModel() {
-  if (!state.loaded || state.exporting || state.mode !== 'model') return;
+  if (!state.loaded || state.exporting || applyingParameterPreset || state.mode !== 'model') return;
   clearCameraResetUndo();
   viewer.cameraTarget = 'auto auto auto';
   await viewer.updateComplete;
@@ -1483,7 +1503,7 @@ window.addEventListener('keydown', (event) => {
     target instanceof HTMLSelectElement ||
     target?.isContentEditable;
   if (isTextEntry || event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== 'f') return;
-  if (!state.loaded || state.exporting || state.mode !== 'model') return;
+  if (!state.loaded || state.exporting || applyingParameterPreset || state.mode !== 'model') return;
   event.preventDefault();
   event.stopImmediatePropagation();
   focusModel();
@@ -1609,16 +1629,15 @@ function updateBackgroundControls() {
   shell.classList.toggle('export-transparent', state.transparent);
 }
 
-colorInput.addEventListener('input', () => {
-  state.background = colorInput.value;
-  document.querySelector('#colorValue').textContent = colorInput.value.toUpperCase();
-  shell.style.setProperty('--viewer-background', colorInput.value);
+function setBackgroundColor(color) {
+  state.background = colorInput.value = color;
+  document.querySelector('#colorValue').textContent = color.toUpperCase();
+  shell.style.setProperty('--viewer-background', color);
   updateBackgroundControls();
-});
-resetBackground.addEventListener('click', () => {
-  colorInput.value = '#e8eaed';
-  colorInput.dispatchEvent(new Event('input'));
-});
+}
+
+colorInput.addEventListener('input', () => setBackgroundColor(colorInput.value));
+resetBackground.addEventListener('click', () => setBackgroundColor('#e8eaed'));
 
 function applyExportOptions(snapshot = exportOptions.getSnapshot()) {
   Object.assign(state, snapshot, { maximumExportDimension: snapshot.maximumDimension });
@@ -1740,6 +1759,110 @@ function applySupportedDrawingBufferSize({ width, height }) {
   updateDimensions({ width, height });
 }
 
+function modelBoundsDiagonal() {
+  const { x, y, z } = viewer.getDimensions();
+  return Math.hypot(x, y, z) || 1;
+}
+
+function captureParameterPreset() {
+  const target = viewer.getCameraTarget();
+  const center = viewer.getBoundingBoxCenter();
+  return {
+    modelId: state.selectedModel.id,
+    variant: viewer.variantName ?? null,
+    camera: {
+      ...sanitizeSharedCameraFraming(state),
+      radius: state.radius,
+      boundsDiagonal: modelBoundsDiagonal(),
+      targetOffset: [target.x - center.x, target.y - center.y, target.z - center.z],
+    },
+    output: {
+      ...exportOptions.getSnapshot(),
+      background: state.background,
+      resolutionPreset: resolutionPreset.value,
+      resolutionAspect: resolutionAspect.value,
+    },
+    studio: renderStudio.capturePresetParameters(),
+  };
+}
+
+function restorePresetOutput(output) {
+  const { width, height, background } = output;
+  resolutionPreset.value = output.resolutionPreset;
+  resolutionAspect.value = output.resolutionAspect;
+  if (!resolutionPreset.value || resolutionPreset.selectedOptions[0]?.disabled ||
+      width > maximumExportDimension || height > maximumExportDimension || !resolutionAspect.value) {
+    resolutionPreset.value = 'custom';
+  }
+  updateDimensions({ width, height, aspect: resolutionAspect.value, reportCorrection: true });
+  setBackgroundColor(background);
+  for (const option of ['exportQuality', 'textureDetailMode', 'transparent', 'preserveShadow']) {
+    exportOptions.setOption(option, output[option]);
+  }
+  applyExportOptions();
+  return width !== state.width || height !== state.height;
+}
+
+async function restorePresetCamera(camera, sameModel) {
+  const scale = sameModel ? 1 : modelBoundsDiagonal() / camera.boundsDiagonal;
+  const { x, y, z } = viewer.getBoundingBoxCenter();
+  viewer.cameraTarget = [x, y, z].map((center, index) => `${center + camera.targetOffset[index] * scale}m`).join(' ');
+  await viewer.updateComplete;
+  viewer.jumpCameraToGoal();
+  await viewer.updateComplete;
+  const { buildingCorrection, ...framing } = sanitizeSharedCameraFraming(camera);
+  state.buildingCorrection = buildingCorrection;
+  document.querySelector('#buildingCorrection').checked = buildingCorrection;
+  for (const [key, value] of Object.entries(framing)) setControl(key, value);
+  const radius = roundDistance(camera.radius * scale);
+  lastSafeRadius = radius;
+  setControl('radius', radius);
+  await applyCamera({ immediate: true });
+}
+
+async function applyParameterPreset(preset) {
+  if (!state.loaded || state.exporting || applyingParameterPreset) return;
+  const trigger = document.querySelector('#parameterPresetToggle');
+  const stageControls = document.querySelectorAll('.stage-actions [data-mode], #openLibrary');
+  const restoreFocus = document.activeElement === trigger || document.activeElement === document.body;
+  applyingParameterPreset = true;
+  for (const control of stageControls) control.disabled = true;
+  exportSettings.inert = true;
+  exportButton.disabled = true;
+  syncSettingsAvailability();
+  clearCameraResetUndo();
+  showCameraMessage('');
+  clearPendingCameraInteraction();
+  showMessage(`正在应用「${preset.name}」…`);
+  try {
+    const sameModel = preset.modelId === state.selectedModel.id;
+    const unmatchedVariant = preset.variant !== null && !viewer.availableVariants.includes(preset.variant);
+    if (!unmatchedVariant) await appearanceVariantSelector.select(preset.variant ?? APPEARANCE_ORIGINAL_VALUE);
+    const { unmatchedMaterials, missingEnvironment, environmentReady } = await renderStudio.applyPresetParameters(preset.studio, sameModel);
+    const limitedOutput = restorePresetOutput(preset.output);
+    await restorePresetCamera(preset.camera, sameModel);
+    const notes = [];
+    if (unmatchedVariant) notes.push('未匹配外观变体');
+    if (unmatchedMaterials) notes.push(`${unmatchedMaterials} 个材质未匹配`);
+    if (missingEnvironment) notes.push('未找到保存的 HDRI 环境');
+    if (!environmentReady) notes.push('HDRI 环境加载失败，已保留原环境');
+    if (limitedOutput) notes.push('输出尺寸已按设备上限调整');
+    const shiftDisabled = document.querySelector('#buildingCorrection').disabled;
+    if (shiftDisabled && (preset.camera.verticalShift || preset.camera.buildingCorrection)) notes.push('当前设备不支持移轴和建筑透视校正');
+    showMessage(`已应用「${preset.name}」${notes.length ? `（${notes.join('，')}）` : ''}。`, 'success');
+  } catch (error) {
+    console.error(error);
+    showMessage(`「${preset.name}」未能完整应用，请重新选择预设。`, 'error');
+  } finally {
+    applyingParameterPreset = false;
+    for (const control of stageControls) control.disabled = false;
+    exportSettings.inert = false;
+    exportButton.disabled = !state.loaded;
+    syncSettingsAvailability();
+    if (restoreFocus && document.activeElement === document.body) trigger.focus({ preventScroll: true });
+  }
+}
+
 [widthInput, heightInput].forEach((input) => {
   input.addEventListener('input', () => updateDimensions({ commit: false }));
   input.addEventListener('change', () => updateDimensions({ reportCorrection: true }));
@@ -1762,7 +1885,7 @@ let activeExportTask = null;
 let exportAbortController = null;
 
 function exportImage() {
-  if (!state.loaded || state.exporting || exportButton.disabled) return activeExportTask;
+  if (!state.loaded || state.exporting || applyingParameterPreset || exportButton.disabled) return activeExportTask;
   exportAbortController = new AbortController();
   activeExportTask = performExportImage(exportAbortController.signal).finally(() => {
     activeExportTask = null;

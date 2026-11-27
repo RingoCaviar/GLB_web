@@ -250,7 +250,7 @@ body[data-theme="light"] .model-panel {
 .model-panel :is([data-settings-toggle="lighting"], [data-settings-category-panel="lighting"]) { --parameter-accent: var(--lighting-accent); }
 .model-panel :is([data-settings-toggle="material"], [data-settings-category-panel="material"]) { --parameter-accent: var(--material-accent); }
 .model-panel :is(.settings-category-button, .settings-category-panel) { --focus-ring: var(--parameter-accent); }
-.settings-category-navigation { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--panel-divider); background: var(--panel-surface); }
+.settings-category-navigation { display: grid; flex: none; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--panel-divider); background: var(--panel-surface); }
 .settings-category-button { display: grid; min-height: 48px; min-width: 0; place-content: center; justify-items: center; gap: 2px; padding: 3px 2px; border: 1px solid transparent; border-radius: 7px; color: var(--panel-muted); background: transparent; font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer; transition: color .16s ease, background-color .16s ease, border-color .16s ease; }
 .settings-category-button svg { width: 18px; height: 18px; color: var(--parameter-accent); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
 .settings-category-button:hover { color: var(--parameter-accent); background: color-mix(in srgb, var(--parameter-accent) 7%, var(--panel-surface)); }

@@ -1,0 +1,95 @@
+#parameterPresetToggle { --parameter-accent: var(--panel-accent); }
+#parameterPresetToggle:disabled { opacity: .45; cursor: default; }
+.model-panel:has(.parameter-presets:popover-open) #parameterPresetToggle {
+  color: var(--panel-accent);
+  background: color-mix(in srgb, var(--panel-accent) 12%, var(--panel-surface));
+}
+
+.parameter-preset-chevron {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  color: var(--panel-accent);
+}
+.parameter-preset-chevron::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.parameter-presets {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: min(296px, calc(100vw - 24px));
+  max-height: min(360px, calc(100dvh - 24px));
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--panel-control-ink);
+  background: var(--panel-surface);
+  border: 1px solid var(--panel-divider);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #0005;
+  font-size: 13px;
+  line-height: 1.45;
+  --focus-ring: var(--panel-accent);
+}
+.parameter-preset-empty { margin: 4px 4px 10px; color: var(--panel-muted); }
+.parameter-preset-list {
+  max-height: 176px;
+  margin: 0 0 9px;
+  padding: 2px;
+  overflow: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+.parameter-presets button, .parameter-presets input {
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+}
+.parameter-presets button { cursor: pointer; }
+.parameter-preset-list button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+  background: transparent;
+  text-align: left;
+}
+.parameter-preset-list button:hover { background: color-mix(in srgb, var(--panel-accent) 13%, var(--panel-surface)); }
+.parameter-preset-list button:focus-visible { outline-offset: -2px; }
+.parameter-preset-form {
+  display: grid;
+  gap: 6px;
+  padding: 9px 2px 2px;
+  border-top: 1px solid var(--panel-divider);
+}
+.parameter-preset-form > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.parameter-preset-form input {
+  min-width: 0;
+  padding: 5px 8px;
+  border-color: var(--panel-control-border);
+  background: var(--panel-base);
+}
+.parameter-preset-form button {
+  padding: 5px 12px;
+  border-color: var(--panel-control-border);
+  color: var(--panel-accent);
+  background: color-mix(in srgb, var(--panel-accent) 11%, var(--panel-surface));
+  font-weight: 650;
+}
+.parameter-preset-form button:hover { background: color-mix(in srgb, var(--panel-accent) 20%, var(--panel-surface)); }
+#parameterPresetStatus { margin: 0; color: var(--panel-alert); }
+#parameterPresetStatus:empty { display: none; }
+@media (pointer: coarse), (max-width: 480px) {
+  .parameter-presets :is(button, input) { min-height: 44px; }
+  .parameter-preset-form input { font-size: 16px; }
+}

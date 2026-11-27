@@ -17,6 +17,14 @@ import { appearanceVariantTemplate } from './appearance-variants.js';
 
 export { clearStudioState, DEFAULT_LIGHTING, loadStudioState, sanitizeLighting, saveStudioState, STUDIO_STATE_VERSION, STUDIO_STORAGE_PREFIX };
 
+const postprocessingControls = {
+  smaa: 'realtimeSmaa',
+  ssao: 'realtimeSsao',
+  ssaoStrength: 'realtimeSsaoStrength',
+  ssaoRadius: 'realtimeSsaoRadius',
+  ssaoSamples: 'realtimeSsaoSamples',
+};
+
 export const ENVIRONMENT_PRESETS = Object.freeze(Object.fromEntries(environmentPresetList.map(({ key, ...preset }) => [key, Object.freeze(preset)])));
 
 function environmentThumbnail(preset) {
@@ -147,6 +155,26 @@ function environmentImageForLighting(preset, lighting) {
 export function shouldWaitForEnvironmentChange(viewer, preset, lighting = {}) {
   const image = environmentImageForLighting(preset, lighting);
   return image !== 'neutral' && Boolean(viewer?.src) && viewer.environmentImage !== image;
+}
+
+async function applyCheckedLighting(viewer, lighting, apply) {
+  if (!shouldWaitForEnvironmentChange(viewer, ENVIRONMENT_PRESETS[lighting.preset], lighting)) {
+    apply();
+    return true;
+  }
+  const events = new AbortController();
+  let timeout;
+  try {
+    const ready = new Promise((resolve) => {
+      viewer.addEventListener('environment-change', () => resolve(true), { once: true, signal: events.signal });
+      timeout = setTimeout(() => resolve(false), 15000);
+    });
+    apply();
+    return await ready;
+  } finally {
+    clearTimeout(timeout);
+    events.abort();
+  }
 }
 
 export function applyEnvironmentRotation(viewer, rotation = {}) {
@@ -350,34 +378,39 @@ export class RenderStudio {
   }
 
   bindRealtimePostprocessing() {
-    const ssaoTuning = this.root.querySelector('.ssao-tuning');
-    ssaoTuning.hidden = !this.realtimePostprocessing.ssao;
-    const controls = [
-      ['#realtimeSmaa', 'smaa'],
-      ['#realtimeSsao', 'ssao'],
-    ];
-    for (const [selector, key] of controls) {
-      const control = this.root.querySelector(selector);
-      control.checked = this.realtimePostprocessing[key];
-      control.addEventListener('change', () => {
-        this.realtimePostprocessing[key] = control.checked;
-        if (key === 'ssao') ssaoTuning.hidden = !control.checked;
-        applyRealtimePostprocessing(this.viewer, this.realtimePostprocessing);
+    for (const [key, id] of Object.entries(postprocessingControls)) {
+      const control = this.root.querySelector(`#${id}`);
+      const isToggle = control.type === 'checkbox';
+      control.addEventListener(isToggle ? 'change' : 'input', () => {
+        this.realtimePostprocessing[key] = isToggle ? control.checked : control.valueAsNumber;
+        this.applyPostprocessing(this.realtimePostprocessing);
         saveRealtimePostprocessing(this.realtimePostprocessing);
       });
     }
-    applyRealtimePostprocessing(this.viewer, this.realtimePostprocessing);
-    for (const [id, key] of [['realtimeSsaoStrength', 'ssaoStrength'], ['realtimeSsaoRadius', 'ssaoRadius'], ['realtimeSsaoSamples', 'ssaoSamples']]) {
-      const input = this.root.querySelector(`#${id}`); const output = input.nextElementSibling;
-      input.value = this.realtimePostprocessing[key]; output.value = input.value;
-      input.addEventListener('input', () => { this.realtimePostprocessing[key] = Number(input.value); output.value = input.value; applyRealtimePostprocessing(this.viewer, this.realtimePostprocessing); saveRealtimePostprocessing(this.realtimePostprocessing); });
-    }
+    this.applyPostprocessing(this.realtimePostprocessing);
     // The effects composer creates its normal buffer when a model is loaded;
     // re-apply once then so SSAO receives that buffer as well.
     this.viewer.addEventListener('load', () => {
       applyRealtimePostprocessing(this.viewer, this.realtimePostprocessing);
       setTimeout(() => applyRealtimePostprocessing(this.viewer, this.realtimePostprocessing), 250);
     });
+  }
+
+  applyPostprocessing(settings) {
+    for (const [key, id] of Object.entries(postprocessingControls)) {
+      const control = this.root.querySelector(`#${id}`);
+      const value = settings[key];
+      if (control.type === 'checkbox') {
+        if (typeof value === 'boolean') control.checked = value;
+        this.realtimePostprocessing[key] = control.checked;
+      } else {
+        if (Number.isFinite(value)) control.value = value;
+        control.nextElementSibling.value = control.value;
+        this.realtimePostprocessing[key] = control.valueAsNumber;
+      }
+    }
+    this.root.querySelector('.ssao-tuning').hidden = !this.realtimePostprocessing.ssao;
+    applyRealtimePostprocessing(this.viewer, this.realtimePostprocessing);
   }
 
   bindLighting() {
@@ -482,8 +515,10 @@ export class RenderStudio {
   }
 
   restoreLighting(lighting) {
+    this.environmentSelection = null;
     this.lighting = { ...lighting };
     applyLighting(this.viewer, this.lighting);
+    this.root.querySelectorAll('.environment-card.loading').forEach((card) => card.classList.remove('loading'));
     this.root.querySelector('#environmentStatus').textContent = '用全景图为模型打光';
     this.syncLightingUI();
   }
@@ -563,29 +598,29 @@ export class RenderStudio {
       ...(reset ? DEFAULT_LIGHTING : this.lighting), preset: Object.hasOwn(ENVIRONMENT_PRESETS, key) ? key : 'neutral',
       exposure: preset.exposure, shadowIntensity: preset.shadowIntensity, shadowSoftness: preset.shadowSoftness,
     });
+    const selection = Symbol();
+    this.environmentSelection = selection;
     this.syncLightingUI();
     const status = this.root.querySelector('#environmentStatus');
     status.textContent = '环境加载中…';
     const selectedCard = this.root.querySelector(`[data-environment-preset="${this.lighting.preset}"]`);
+    this.root.querySelectorAll('.environment-card.loading').forEach((card) => card.classList.remove('loading'));
     selectedCard?.classList.remove('error');
     selectedCard?.classList.add('loading');
-    const environmentChanged = shouldWaitForEnvironmentChange(this.viewer, preset, this.lighting)
-      ? new Promise((resolve) => this.viewer.addEventListener('environment-change', resolve, { once: true }))
-      : Promise.resolve();
-    applyLighting(this.viewer, this.lighting);
-    try {
-      await Promise.race([environmentChanged, new Promise((_, reject) => setTimeout(() => reject(new Error('ENVIRONMENT_TIMEOUT')), 15000))]);
+    const lighting = this.lighting;
+    const ready = await applyCheckedLighting(this.viewer, lighting, () => applyLighting(this.viewer, lighting));
+    if (this.environmentSelection !== selection) return;
+    this.environmentSelection = null;
+    selectedCard?.classList.remove('loading');
+    if (ready) {
       status.textContent = `${preset.label} · 已就绪`;
       this.root.querySelector('#environmentDialog').close();
-    } catch {
-      this.root.querySelector(`[data-environment-preset="${this.lighting.preset}"]`)?.classList.add('error');
-      this.lighting = previousLighting;
-      applyLighting(this.viewer, this.lighting);
-      this.syncLightingUI();
+    } else {
+      selectedCard?.classList.add('error');
+      this.restoreLighting(previousLighting);
       status.textContent = '环境加载失败，已保留上一个环境';
       this.onMessage('环境贴图加载失败，已保留上一个可用环境。', 'error');
     }
-    for (const card of this.root.querySelectorAll('.environment-card')) card.classList.remove('loading');
     this.persist();
   }
 
@@ -883,6 +918,7 @@ export class RenderStudio {
     let appearance;
     try {
       appearance = await this.resolveAppearance(null);
+      if (this.pendingAppearanceReset !== materials) return;
     } finally {
       if (this.pendingAppearanceReset === materials) this.pendingAppearanceReset = null;
     }
@@ -965,6 +1001,69 @@ export class RenderStudio {
 
   getSnapshot() {
     return { version: STUDIO_STATE_VERSION, lighting: { ...this.lighting }, materialsByIndex: structuredClone(this.materialsByIndex) };
+  }
+
+  capturePresetParameters() {
+    return {
+      lighting: { ...this.lighting },
+      postprocessing: { ...this.realtimePostprocessing },
+      materials: this.materials.map((material) => ({
+        name: material.name ?? '',
+        values: readMaterial(material, this.materialNormalStrengths),
+      })),
+    };
+  }
+
+  async applyPresetParameters({ lighting, postprocessing, materials }, sameModel) {
+    this.pendingAppearanceReset = null;
+    this.markLightingEdit();
+    this.clearResetFeedback();
+    const { preset, desaturate, showEnvironment } = this.lighting;
+    const previousEnvironment = { preset, desaturate, showEnvironment };
+    const missingEnvironment = !Object.hasOwn(ENVIRONMENT_PRESETS, lighting.preset);
+    const requestedLighting = sanitizeLighting(missingEnvironment ? { ...lighting, ...previousEnvironment } : lighting);
+    const environmentReady = await applyCheckedLighting(this.viewer, requestedLighting, () => this.restoreLighting(requestedLighting));
+    if (!environmentReady) {
+      this.restoreLighting({ ...requestedLighting, ...previousEnvironment });
+      this.root.querySelector(`[data-environment-preset="${CSS.escape(requestedLighting.preset)}"]`)?.classList.add('error');
+    }
+    this.applyPostprocessing(postprocessing);
+    saveRealtimePostprocessing(this.realtimePostprocessing);
+
+    const indicesByName = (entries) => {
+      const indices = new Map();
+      entries.forEach(({ name }, index) => {
+        if (name) indices.set(name, indices.has(name) ? null : index);
+      });
+      return indices;
+    };
+    const sourceIndices = indicesByName(materials);
+    const targetIndices = indicesByName(this.materials);
+    let unmatchedMaterials = 0;
+    const options = this.materialApplyOptions();
+    materials.forEach(({ name, values }, sourceIndex) => {
+      const sourceSlot = this.materials[sourceIndex];
+      const index = sameModel && sourceSlot && (sourceSlot.name ?? '') === name
+        ? sourceIndex
+        : sourceIndices.get(name) === sourceIndex ? targetIndices.get(name) : null;
+      if (index == null) {
+        unmatchedMaterials++;
+        return;
+      }
+      const material = this.materials[index];
+      const original = this.originalMaterials[index];
+      const before = readMaterial(material, this.materialNormalStrengths);
+      const changed = Object.fromEntries(Object.entries(values).filter(([key, value]) =>
+        Object.hasOwn(original, key) && JSON.stringify(before[key]) !== JSON.stringify(value),
+      ));
+      if (Object.keys(changed).length) applyMaterial(material, changed, options);
+      const applied = readMaterial(material, this.materialNormalStrengths);
+      if (JSON.stringify(applied) === JSON.stringify(original)) delete this.materialsByIndex[index];
+      else this.materialsByIndex[index] = applied;
+    });
+    this.renderMaterialControls();
+    this.persist();
+    return { unmatchedMaterials, missingEnvironment, environmentReady };
   }
 
   materialApplyOptions() {

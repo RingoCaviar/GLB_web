@@ -28,7 +28,7 @@ export function saveRealtimePostprocessing(value, storage = globalThis.localStor
     storage?.setItem(REALTIME_POSTPROCESSING_STORAGE_KEY, JSON.stringify({
       smaa: value.smaa !== false,
       ssao: value.ssao !== false,
-      ssaoStrength: Number(value.ssaoStrength) || 1.5,
+      ssaoStrength: Number.isFinite(value.ssaoStrength) ? value.ssaoStrength : 1.5,
       ssaoRadius: Number(value.ssaoRadius) || 0.15,
       ssaoSamples: Number(value.ssaoSamples) || 32,
     }));
