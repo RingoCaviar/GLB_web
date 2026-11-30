@@ -64,8 +64,11 @@ try {
       : fixture({ scale: 1, otherMaterial: '原有材质', variant: '亮面' }),
   }));
   const open = page.getByRole('button', { name: '预设', exact: true });
+  const panel = page.getByRole('region', { name: '参数预设' });
+  const description = panel.getByText(/点击预设名称即可应用/);
   const save = async (name) => {
     await open.click();
+    await description.waitFor();
     await page.getByRole('textbox', { name: '预设名称' }).fill(name);
     await page.getByRole('button', { name: '保存当前参数' }).click();
     await page.waitForFunction((value) => document.querySelector('#message').textContent.includes(`已保存「${value}」`), name);
@@ -225,9 +228,12 @@ try {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await open.click();
-    const panel = page.getByRole('region', { name: '参数预设' });
+    await description.waitFor();
+    await page.waitForFunction((viewportWidth) => {
+      const { left, right, width } = document.querySelector('#parameterPresets').getBoundingClientRect();
+      return width > 0 && width <= 320 && left >= 0 && right <= viewportWidth;
+    }, width);
     const bounds = await panel.boundingBox();
-    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.width <= 320);
     assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 850);
     if (process.env.PRESET_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.PRESET_SCREENSHOT_DIR}/presets-${width}.png` });
     await page.keyboard.press('Escape');

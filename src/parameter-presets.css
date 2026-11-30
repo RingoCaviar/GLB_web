@@ -39,7 +39,13 @@
   line-height: 1.45;
   --focus-ring: var(--panel-accent);
 }
-.parameter-preset-empty { margin: 4px 4px 10px; color: var(--panel-muted); }
+.parameter-preset-description {
+  margin: 2px 2px 8px;
+  color: var(--panel-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.parameter-preset-empty { margin: 4px 2px 10px; color: var(--panel-muted); }
 .parameter-preset-list {
   max-height: 176px;
   margin: 0 0 9px;

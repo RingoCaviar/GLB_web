@@ -6,7 +6,7 @@
   "scripts": {
     "environment:preprocess": "node scripts/preprocess-environments.mjs --size 2048",
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build && node scripts/create-static-launcher.mjs",
+    "build": "node scripts/build-static.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test:restart-vite": "node --test tests/restart-vite.mjs",
     "test:camera": "node tests/camera-constraints.mjs",

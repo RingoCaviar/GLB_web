@@ -1,7 +1,9 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { build } from 'vite';
 
 const outputDirectory = resolve(process.cwd(), 'dist');
+const launcherBaseName = '启动静态服务';
 const launcher = `@echo off
 set "PORT=5173"
 cd /d "%~dp0"
@@ -85,9 +87,15 @@ try {
 } finally { $listener.Stop() }
 `;
 
-await mkdir(outputDirectory, { recursive: true });
+// Node.js 24 on Windows can crash when Vite removes these filenames synchronously.
 await Promise.all([
-  rm(resolve(outputDirectory, '启动静态服务.ps1'), { force: true }),
-  writeFile(resolve(outputDirectory, '启动静态服务.bat'), launcher, 'utf8'),
+  rm(resolve(outputDirectory, `${launcherBaseName}.bat`), { force: true }),
+  rm(resolve(outputDirectory, `${launcherBaseName}.ps1`), { force: true }),
+]);
+
+await build();
+
+await Promise.all([
+  writeFile(resolve(outputDirectory, `${launcherBaseName}.bat`), launcher, 'utf8'),
   writeFile(resolve(outputDirectory, 'static-server.ps1'), server, 'utf8'),
 ]);
