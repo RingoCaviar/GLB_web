@@ -25,7 +25,7 @@ function readPresets() {
 
 export const parameterPresetTrigger = `
   <button class="settings-category-button" id="parameterPresetToggle" type="button" popovertarget="parameterPresets" disabled>
-    <i class="parameter-preset-chevron" aria-hidden="true"></i><span>预设</span>
+    预设<i class="parameter-preset-chevron" aria-hidden="true"></i>
   </button>`;
 
 export const parameterPresetPanel = `

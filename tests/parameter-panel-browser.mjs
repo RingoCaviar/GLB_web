@@ -131,6 +131,20 @@ try {
   const cameraNumber = page.getByRole('spinbutton', { name: /垂直.*(FOV|视野|视角)/i }).and(page.locator('#fovNumber'));
   assert.equal(await cameraNumber.count(), 1, '相机精确输入框应有可访问名称');
 
+  const selectedText = () => page.evaluate(() => window.getSelection().toString());
+  await page.locator('label[for="fovNumber"]').dblclick();
+  assert.equal(await selectedText(), '', '双击参数标签时不应选中文字');
+  await page.locator('#exportHeading').dblclick({ position: { x: 22, y: 22 } });
+  assert.equal(await selectedText(), '', '双击折叠标题时不应选中文字');
+  assert.notEqual(await page.locator('#exportSettings').getAttribute('open'), null, '导出标题应保留原生折叠行为');
+  await page.locator('#parameterPresetToggle').click();
+  const presetName = page.getByRole('textbox', { name: '预设名称' });
+  await presetName.fill('Editable');
+  await presetName.dblclick({ position: { x: 25, y: 16 } });
+  await page.keyboard.type('Edited');
+  assert.equal(await presetName.inputValue(), 'Edited', '双击预设名称输入框时仍可选中并替换文字');
+  await page.keyboard.press('Escape');
+
   await post.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'settings-toggle-lighting',
     'Tab 应跨过折叠的后处理参数');

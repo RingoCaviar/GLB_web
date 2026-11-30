@@ -1,6 +1,4 @@
 .export-section {
-  --export-surface: color-mix(in srgb, var(--panel-accent) 7%, var(--panel-base));
-  --export-input: color-mix(in srgb, var(--panel-accent) 10%, var(--panel-surface));
   --export-warning: #f2bb80;
   flex: 0 1 auto;
   min-block-size: 49px;
@@ -10,36 +8,40 @@
   scroll-padding-block-start: 48px;
   scrollbar-width: thin;
   scrollbar-gutter: stable;
-  padding: 0 20px 4px;
+  padding: 0 var(--panel-inset) 4px;
   border-color: var(--panel-divider);
-  background: var(--export-surface);
+  background: var(--panel-surface);
 }
 
 body[data-theme="light"] .export-section {
-  --export-input: #f8fbf9;
   --export-warning: #854719;
 }
 
 .model-panel .export-section :is(.select-row select, .color-control input) {
   border-color: var(--panel-control-border);
   color: var(--panel-control-ink);
-  background: var(--export-input);
+  background: var(--parameter-control);
 }
 
 .export-heading {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
+  display: flex;
   min-block-size: 44px;
+  align-items: center;
+  justify-content: space-between;
   padding-block: 12px;
-  color: var(--panel-accent);
-  background: var(--export-surface);
-  font-size: 15px;
+  color: var(--panel-control-ink);
+  background: var(--panel-surface);
+  font-size: 16px;
   font-weight: 650;
   line-height: 1.35;
+  list-style: none;
   cursor: pointer;
 }
 
+.export-heading:hover { color: var(--panel-accent); }
 .model-panel .export-heading:focus-visible { outline-offset: -2px; }
 
 .export-background-controls {
@@ -77,7 +79,7 @@ body[data-theme="light"] .export-section {
   align-items: center;
   border: 1px solid var(--panel-control-border);
   border-radius: 7px;
-  background: var(--export-input);
+  background: var(--parameter-control);
 }
 
 .export-dimension > span:has(input:focus-visible) {
@@ -136,24 +138,26 @@ body[data-theme="light"] .export-section {
   list-style: none;
 }
 
-.export-advanced summary::-webkit-details-marker { display: none; }
+.export-section summary::-webkit-details-marker { display: none; }
+.export-advanced summary:hover { color: var(--panel-accent); }
 
 .export-advanced summary:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-.export-advanced summary::after {
+.export-section summary::after {
   content: '';
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
   border: solid currentColor;
-  border-width: 0 1px 1px 0;
+  border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg) translateY(-2px);
 }
 
-.export-advanced[open] summary::after {
+.export-section details[open] > summary::after,
+.export-section[open] > summary::after {
   transform: rotate(225deg);
 }
 
@@ -190,6 +194,6 @@ body[data-theme="light"] .export-section {
 }
 
 @media (max-width: 480px) {
-  .export-section { max-block-size: 35%; padding-inline: 14px; }
+  .export-section { max-block-size: 35%; }
   .export-background-controls .color-control code { display: none; }
 }

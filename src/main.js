@@ -107,13 +107,7 @@ let modelBounds = null;
 let currentMinimumRadius = 0.000001;
 let lastSafeRadius = state.radius;
 
-const settingsCategoryIcons = Object.freeze({
-  camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h4l1.4-2h5.2l1.4 2H20v11H4z"/><circle cx="12" cy="13" r="3.2"/><path d="M7.2 10h.01"/></svg>',
-  post: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.3"/><path d="M12 4.7v3.1m0 8.4v3.1M4.7 12h3.1m8.4 0h3.1M7 7l2.2 2.2m5.6 5.6L17 17"/></svg>',
-  lighting: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.8v3m0 12.4v3M2.8 12h3m12.4 0h3M5.5 5.5l2.1 2.1m8.8 8.8 2.1 2.1m0-13-2.1 2.1m-8.8 8.8-2.1 2.1"/></svg>',
-  material: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 7.2 4.1v9.8L12 21l-7.2-4.1V7.1z"/><path d="m4.8 7.1 7.2 4.1 7.2-4.1M12 11.2V21"/></svg>',
-});
-const settingsCategoryButton = (id, label) => `<button class="settings-category-button" id="settings-toggle-${id}" type="button" data-settings-toggle="${id}" aria-controls="settings-category-${id}" aria-expanded="${id === 'camera'}">${settingsCategoryIcons[id]}<span>${label}</span></button>`;
+const settingsCategoryButton = (id, label) => `<button class="settings-category-button" id="settings-toggle-${id}" type="button" data-settings-toggle="${id}" aria-controls="settings-category-${id}" aria-expanded="${id === 'camera'}">${label}</button>`;
 const parameterResetIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.4 7.2A6 6 0 1 1 4 12.9M4.4 7.2V3.8m0 3.4h3.4"/></svg>';
 
 document.querySelector('#app').innerHTML = `
