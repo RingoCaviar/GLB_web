@@ -335,9 +335,7 @@ if not "!RECORDED_PID!"=="!LISTENER_PID!" (
   exit /b
 )
 echo 正在停止本项目服务 PID：!LISTENER_PID! ...
->"%STOP_REQUEST_FILE%" echo stop
-taskkill /PID !LISTENER_PID! /T /F >nul 2>nul
-powershell -NoProfile -Command "$end=[DateTime]::UtcNow.AddSeconds(3); while(Get-Process -Id !LISTENER_PID! -ErrorAction SilentlyContinue) { if([DateTime]::UtcNow -ge $end) { exit 1 }; Start-Sleep -Milliseconds 80 }"
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\stop-vite.ps1" -Port %PORT% -TargetPid !LISTENER_PID! -PidFile "%PID_FILE%" -StopRequestFile "%STOP_REQUEST_FILE%"
 if errorlevel 1 (
   echo [失败] 项目服务未能停止，未执行删除。
   set "CLEAN_STOP_OK=0"
@@ -390,34 +388,23 @@ if not defined LISTENER_PID (
   goto menu
 )
 
-set "TARGET_PID="
-if exist "%PID_FILE%" set /p TARGET_PID=<"%PID_FILE%"
-if not "!TARGET_PID!"=="!LISTENER_PID!" (
+set "RECORDED_PID="
+set "STOP_OPTION="
+if exist "%PID_FILE%" set /p RECORDED_PID=<"%PID_FILE%"
+if not "!RECORDED_PID!"=="!LISTENER_PID!" (
   echo.
   echo [注意] 当前监听进程不是由本脚本记录的项目服务。
   echo 当前占用端口 %PORT% 的进程 PID：!LISTENER_PID!
+  set "FORCE_STOP="
   set /p "FORCE_STOP=是否仍要停止该端口上的进程？[Y/N]："
   if /i not "!FORCE_STOP!"=="Y" goto menu
-  set "TARGET_PID=!LISTENER_PID!"
+  set "STOP_OPTION=-AllowUnrecorded"
 )
 
 echo.
-echo 正在停止服务 PID：!TARGET_PID! ...
->"%STOP_REQUEST_FILE%" echo stop
-taskkill /PID !TARGET_PID! /T /F >nul 2>nul
-call :get_listener
-if defined LISTENER_PID (
-  if not "!LISTENER_PID!"=="!TARGET_PID!" (
-    taskkill /PID !LISTENER_PID! /T /F >nul 2>nul
-    call :get_listener
-  )
-)
-if defined LISTENER_PID (
-  echo [失败] 端口 %PORT% 仍被进程 !LISTENER_PID! 占用。
-) else (
-  echo [成功] 服务已经停止。
-  if exist "%PID_FILE%" del /q "%PID_FILE%" >nul 2>nul
-)
+echo 正在停止服务 PID：!LISTENER_PID! ...
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\stop-vite.ps1" -Port %PORT% -TargetPid !LISTENER_PID! -PidFile "%PID_FILE%" -StopRequestFile "%STOP_REQUEST_FILE%" !STOP_OPTION!
+if not errorlevel 1 echo [成功] 服务已经停止。
 echo.
 pause
 goto menu
