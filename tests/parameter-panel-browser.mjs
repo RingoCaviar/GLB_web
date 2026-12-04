@@ -121,6 +121,14 @@ try {
   await assertExportAction(page);
   await assertCategoryNavigation(page);
   const desktopPinnedLayout = await readPinnedExportLayout(page);
+  for (const tab of [post, lighting, material, camera]) {
+    await tab.click();
+    await page.waitForFunction(() => {
+      const indicator = document.querySelector('.category-indicator').getBoundingClientRect();
+      const active = document.querySelector('[data-settings-toggle][aria-expanded="true"]').getBoundingClientRect();
+      return Math.abs(indicator.left - active.left) < 1 && Math.abs(indicator.right - active.right) < 1;
+    }, null, { timeout: 3000 });
+  }
   const desktopPreset = page.locator('#resolutionPreset');
   const desktopPresetBefore = await desktopPreset.boundingBox();
   await panelScroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });

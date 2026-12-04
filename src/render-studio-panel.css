@@ -351,3 +351,12 @@
 #renderStudio .environment-current strong { align-self: end; padding-block: 8px; color: white; }
 #renderStudio .environment-current i { border-color: white; }
 #renderStudio .studio-area-heading h3 { font-size: 21px; }
+
+@media (max-height: 620px) {
+  #renderStudio .environment-picker-toggle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #renderStudio .environment-picker-toggle > span:first-child { padding: 4px 8px; }
+  #renderStudio .environment-current { min-height: 44px; }
+}

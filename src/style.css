@@ -303,7 +303,7 @@ body[data-theme="light"] .panel {
 .settings-category-button[aria-expanded="true"] { color: var(--panel-accent); }
 .category-indicator {
   position: absolute;
-  grid-column: 1;
+  grid-column: 1 / 2;
   inset-inline: 0;
   bottom: 0;
   height: 2px;
@@ -374,8 +374,8 @@ body[data-theme="light"] .stage .stage-message.success { color: #1f633f; }
 }
 .settings-category-panel :is(.control-label, .studio-range-heading) { display: contents; }
 .settings-category-panel :is(.control-label, .studio-range-heading) > label { grid-area: 1 / 1; color: var(--panel-control-ink); font-size: 13px; }
-.settings-category-panel :is(.control-label, .studio-range-heading) > span { grid-area: 1 / 2 / span 2; min-width: 112px; justify-content: flex-end; }
-.settings-category-panel :is(.control-row, .studio-range) > input[type="range"] { grid-area: 2 / 1; min-width: 0; }
+.settings-category-panel :is(.control-label, .studio-range-heading) > span { grid-area: 1 / 2; justify-content: flex-end; }
+.settings-category-panel :is(.control-row, .studio-range) > input[type="range"] { grid-area: 2 / 1 / 3 / -1; min-width: 0; }
 .settings-category-panel :is(.control-label, .studio-range-heading) input { width: 56px; font-variant-numeric: tabular-nums; }
 .settings-category-panel .studio-range output { font-size: 11px; }
 .settings-category-panel .parameter-group { margin-bottom: var(--panel-space-6); }

@@ -153,12 +153,12 @@ body[data-theme="light"] .export-section {
   flex: 0 0 7px;
   border: solid currentColor;
   border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg) translateY(-2px);
+  transform: rotate(-45deg);
 }
 
 .export-section details[open] > summary::after,
 .export-section[open] > summary::after {
-  transform: rotate(225deg);
+  transform: rotate(45deg);
 }
 
 .export-advanced summary > span:first-child {
