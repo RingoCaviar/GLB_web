@@ -65,15 +65,7 @@ export function bindParameterPresetPanel({ capture, apply, onSaved }) {
     panel.style.top = `${placeAbove ? anchor.top - 6 - panel.offsetHeight : anchor.bottom + 6}px`;
   }
 
-  panel.addEventListener('beforetoggle', ({ newState }) => {
-    if (newState !== 'open') return;
-    status.textContent = '';
-    let entries = [];
-    try {
-      entries = readPresets();
-    } catch {
-      status.textContent = '无法读取预设。请检查浏览器存储后重试。';
-    }
+  function renderList(entries) {
     list.replaceChildren(...entries.map((preset) => {
       const item = document.createElement('li');
       const button = document.createElement('button');
@@ -83,11 +75,40 @@ export function bindParameterPresetPanel({ capture, apply, onSaved }) {
         panel.hidePopover();
         apply(preset);
       });
-      item.append(button);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '删除';
+      remove.setAttribute('aria-label', `删除预设「${preset.name}」`);
+      remove.addEventListener('click', () => {
+        if (!window.confirm(`删除预设「${preset.name}」？`)) return;
+        let remaining;
+        try {
+          remaining = readPresets().filter((entry) => entry.name !== preset.name);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
+        } catch {
+          status.textContent = '无法删除预设。请检查浏览器存储后重试。';
+          return;
+        }
+        status.textContent = '';
+        renderList(remaining);
+        status.textContent = `已删除「${preset.name}」。`;
+        (list.querySelector('button') ?? input).focus();
+      });
+      item.append(button, remove);
       return item;
     }));
     empty.hidden = entries.length > 0 || !!status.textContent;
     list.hidden = entries.length === 0;
+  }
+  panel.addEventListener('beforetoggle', ({ newState }) => {
+    if (newState !== 'open') return;
+    status.textContent = '';
+    try {
+      renderList(readPresets());
+    } catch {
+      status.textContent = '无法读取预设。请检查浏览器存储后重试。';
+      renderList([]);
+    }
   });
   panel.addEventListener('toggle', ({ newState }) => {
     if (newState !== 'open' || !panel.matches(':popover-open')) return;

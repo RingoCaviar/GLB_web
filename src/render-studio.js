@@ -14,6 +14,7 @@ import {
 } from './render-studio-parameters.js';
 import { createCoalescedWriter } from './coalesced-writer.js';
 import { appearanceVariantTemplate } from './appearance-variants.js';
+import { setPanelRange } from './panel-range.js';
 
 export { clearStudioState, DEFAULT_LIGHTING, loadStudioState, sanitizeLighting, saveStudioState, STUDIO_STATE_VERSION, STUDIO_STORAGE_PREFIX };
 
@@ -210,7 +211,7 @@ export function studioPanelTemplate() {
               <span><strong>SMAA 抗锯齿</strong><span class="studio-help" id="realtimeSmaaHelp">平滑模型轮廓与斜线</span></span>
               <span class="switch-control"><input id="realtimeSmaa" type="checkbox" role="switch" aria-label="SMAA 抗锯齿" aria-describedby="realtimeSmaaHelp previewEffectsScope" checked><i></i></span>
             </label>
-            <label class="switch-row compact-switch studio-switch-row">
+            <label class="switch-row compact-switch studio-switch-row ssao-switch-row">
               <span><strong>SSAO 环境遮蔽</strong><span class="studio-help" id="realtimeSsaoHelp">增强接缝与接触层次</span></span>
               <span class="switch-control"><input id="realtimeSsao" type="checkbox" role="switch" aria-label="SSAO 环境遮蔽" aria-describedby="realtimeSsaoHelp previewEffectsScope" checked><i></i></span>
             </label>
@@ -367,7 +368,9 @@ export class RenderStudio {
     root.querySelector('#environmentRotationControl').innerHTML = studioNumericParameters('rotation').map(rangeMarkup).join('');
     this.bindLighting();
     this.bindRealtimePostprocessing();
-    root.querySelector('#materialSelect').addEventListener('change', () => this.renderMaterialControls());
+    const materialSelect = root.querySelector('#materialSelect');
+    materialSelect.addEventListener('change', () => this.renderMaterialControls());
+    new ResizeObserver(() => this.updateMaterialNameVisibility()).observe(materialSelect);
     root.querySelector('#resetMaterial').addEventListener('click', () => this.resetCurrentMaterial());
     root.querySelector('#resetAllMaterials').addEventListener('click', () => this.resetAllMaterials());
     root.querySelector('#resetModelAppearance').addEventListener('click', () => this.resetModelAppearance());
@@ -404,7 +407,7 @@ export class RenderStudio {
         if (typeof value === 'boolean') control.checked = value;
         this.realtimePostprocessing[key] = control.checked;
       } else {
-        if (Number.isFinite(value)) control.value = value;
+        setPanelRange(control, Number.isFinite(value) ? value : control.value);
         control.nextElementSibling.value = control.value;
         this.realtimePostprocessing[key] = control.valueAsNumber;
       }
@@ -530,7 +533,7 @@ export class RenderStudio {
       const value = clampStudioParameter(parameter, raw, this.lighting[parameter.key]);
       if (value !== this.lighting[parameter.key]) this.markLightingEdit();
       this.lighting[parameter.key] = value;
-      range.value = value;
+      setPanelRange(range, value);
       number.value = formatStudioParameter(parameter, value);
       if (parameter.group === 'rotation') applyEnvironmentRotation(this.viewer, this.lighting);
       else this.viewer[parameter.key] = value;
@@ -640,7 +643,7 @@ export class RenderStudio {
     this.root.querySelector('#environmentPreview').checked = this.lighting.showEnvironment;
     for (const parameter of this.globalAppearanceParameters()) {
       const value = this.lighting[parameter.key];
-      this.root.querySelector(`#${parameter.id}`).value = value;
+      setPanelRange(this.root.querySelector(`#${parameter.id}`), value);
       this.root.querySelector(`[data-number="${parameter.id}"]`).value = formatStudioParameter(parameter, value);
     }
     this.updateResetButtons();
@@ -715,6 +718,17 @@ export class RenderStudio {
     for (const id of ['resetMaterial', 'resetAllMaterials', 'resetModelAppearance']) this.root.querySelector(`#${id}`).disabled = true;
   }
 
+  updateMaterialNameVisibility() {
+    const name = this.root.querySelector('.material-full-name');
+    const select = this.root.querySelector('#materialSelect');
+    if (!name || !select.clientWidth) return;
+    const style = getComputedStyle(select);
+    const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const measure = document.createElement('canvas').getContext('2d');
+    measure.font = style.font;
+    name.hidden = measure.measureText(name.textContent).width <= available;
+  }
+
   renderMaterialControls() {
     const renderToken = ++this.materialRenderToken;
     const select = this.root.querySelector('#materialSelect');
@@ -728,7 +742,7 @@ export class RenderStudio {
     const basicParameters = studioNumericParameters('material-basic');
     const advanced = visibleStudioParameters('material-advanced', material).filter((parameter) => parameter.kind === 'number');
     const originalDoubleSided = this.originalMaterials[index]?.doubleSided ? '双面' : '单面';
-    container.innerHTML = `<p class="material-full-name"></p>
+    container.innerHTML = `<p class="material-full-name" hidden></p>
       <div class="parameter-group-heading"><strong>常用参数</strong><small data-adjusted-count="material-basic">已调整 0 项</small></div>
       <div class="material-colors">
         <div class="material-color-control"><label for="materialBaseColor">基础颜色</label><span><input id="materialBaseColor" type="color" value="${toHex(value.baseColor)}">${resetButtonMarkup('materialBaseColor', '基础颜色')}</span></div>
@@ -741,6 +755,7 @@ export class RenderStudio {
       <label class="select-row"><span><strong>透明模式</strong></span><select id="materialAlphaMode"><option value="OPAQUE">不透明</option><option value="MASK">遮罩</option><option value="BLEND">混合</option></select></label></div></details>
       ${advanced.length ? `<details class="advanced-material"><summary>高级物理参数 <small data-adjusted-count="material-advanced">已调整 0 项</small></summary>${advanced.map(rangeMarkup).join('')}</details>` : ''}`;
     container.querySelector('.material-full-name').textContent = select.selectedOptions[0]?.textContent ?? '';
+    this.updateMaterialNameVisibility();
     for (const parameter of [...basicParameters, ...advanced]) {
       const fallback = parameter.key === 'normalStrength' ? 1 : parameter.min;
       this.bindMaterialRange(parameter, value[parameter.key] ?? this.originalMaterials[index]?.[parameter.key] ?? fallback);
@@ -830,12 +845,12 @@ export class RenderStudio {
   bindMaterialRange(parameter, value) {
     const input = this.root.querySelector(`#${CSS.escape(parameter.id)}`);
     if (!input) return;
-    input.value = value;
+    setPanelRange(input, value);
     const number = this.root.querySelector(`[data-number="${parameter.id}"]`);
     number.value = formatStudioParameter(parameter, value);
     const update = (raw) => {
       const next = clampStudioParameter(parameter, raw, value);
-      input.value = next;
+      setPanelRange(input, next);
       number.value = formatStudioParameter(parameter, next);
       this.updateMaterial({ [parameter.key]: next });
     };
@@ -885,7 +900,7 @@ export class RenderStudio {
       const value = original[key];
       const range = this.root.querySelector(`#${CSS.escape(parameter.id)}`);
       const number = this.root.querySelector(`[data-number="${parameter.id}"]`);
-      if (range) range.value = value;
+      if (range) setPanelRange(range, value);
       if (number) number.value = formatStudioParameter(parameter, value);
     } else if (parameter?.kind === 'color') {
       const color = this.root.querySelector(`#${CSS.escape(parameter.id)}`);

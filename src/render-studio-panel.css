@@ -42,7 +42,11 @@
   font-size: 12px;
 }
 
-#renderStudio :is(.studio-area-heading h3, .parameter-group-heading strong, .ssao-tuning output) {
+#renderStudio :is(.studio-area-heading h3, .parameter-group-heading strong) {
+  color: var(--panel-control-ink);
+}
+
+#renderStudio .ssao-tuning output {
   color: var(--parameter-accent);
 }
 
@@ -154,7 +158,7 @@
   background: var(--parameter-control);
 }
 
-#renderStudio :is(.environment-dialog-heading button, .environment-card, .appearance-variant-popover input, .appearance-variant-options button) {
+#renderStudio :is(.environment-dialog-heading button, .environment-card) {
   border-color: var(--panel-control-border);
   color: var(--panel-control-ink);
   background: var(--parameter-control);
@@ -167,16 +171,11 @@
   color: var(--studio-detail);
 }
 
-#renderStudio .appearance-variant-popover input:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-#renderStudio :is(.environment-card, .appearance-variant-options button):hover {
+#renderStudio .environment-card:hover {
   border-color: var(--parameter-accent);
 }
 
-#renderStudio :is(.environment-card[aria-pressed="true"], .appearance-variant-options button[aria-selected="true"]) {
+#renderStudio .environment-card[aria-pressed="true"] {
   border-color: var(--parameter-accent);
   background: color-mix(in srgb, var(--parameter-accent) 13%, var(--panel-base));
 }
@@ -197,6 +196,7 @@
 #renderStudio .material-picker { margin-bottom: 8px; }
 #renderStudio .studio-material-scope { margin-bottom: 6px; }
 #renderStudio .material-full-name { color: var(--studio-detail); }
+#renderStudio .material-controls > .parameter-group-heading { margin-top: var(--panel-space-4); }
 #renderStudio #materialDoubleSidedHelp { margin-bottom: 12px; }
 
 #renderStudio .material-color-control {
@@ -308,3 +308,46 @@
 @media (max-width: 360px) {
   #renderStudio .material-colors { grid-template-columns: minmax(0, 1fr); }
 }
+
+#renderStudio .environment-picker-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--panel-divider);
+  border-radius: 8px;
+  background: var(--panel-surface);
+}
+#renderStudio .environment-picker-toggle > span:first-child { padding: 9px 12px; text-align: left; }
+#renderStudio .environment-current {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: none;
+  min-height: 84px;
+  padding: 0 12px;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 0;
+  background: #29312e;
+}
+#renderStudio .environment-current img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#renderStudio .environment-current::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, #121615c9, #12161528);
+}
+#renderStudio .environment-current strong { align-self: end; padding-block: 8px; color: white; }
+#renderStudio .environment-current i { border-color: white; }
+#renderStudio .studio-area-heading h3 { font-size: 21px; }

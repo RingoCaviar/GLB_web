@@ -89,11 +89,19 @@ try {
   const materialName = page.locator('.material-full-name');
   const materialPicker = page.locator('#materialSelect');
   assert.equal(await materialName.textContent(), await materialPicker.locator('option:checked').textContent());
+  assert.equal(await materialName.isVisible(), false, '短名称已完整显示在选择器中');
+  const originalName = await materialPicker.locator('option:checked').textContent();
+  const renameSelection = (name) => materialPicker.evaluate((select, text) => {
+    select.selectedOptions[0].textContent = text;
+    select.dispatchEvent(new Event('change'));
+  }, name);
+  await renameSelection(longName);
   await page.locator('#materialTextureChannels > summary').click();
   await page.locator('.texture-name').first().waitFor({ state: 'visible' });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await assertLongNameFits(page.locator('#appearanceVariantName'), page.locator('#appearanceVariantToggle'));
+    assert.equal(await materialName.isVisible(), true, '选择器放不下时应显示完整材质名称');
     await assertLongNameFits(materialName);
     await assertLongNameFits(page.locator('.texture-name').first(), page.locator('.texture-card').first());
 
@@ -104,6 +112,7 @@ try {
     await assertLongNameFits(selectedOption.locator('strong'), selectedOption);
     await page.locator('#appearanceVariantToggle').click();
   }
+  await renameSelection(originalName);
 
   await page.locator('#settings-toggle-lighting').click();
   await assertLongNameFits(page.locator('#environmentCurrent strong'), page.locator('#environmentPickerToggle'));

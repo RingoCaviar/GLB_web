@@ -4,6 +4,8 @@ import './style.css';
 import './export-panel.css';
 import './render-studio-panel.css';
 import './parameter-presets.css';
+import './panel-controls.css';
+import { setPanelRange } from './panel-range.js';
 import './sequence-background.css';
 import { folderThumbnailUrl, libraryEntries, models, parentFolder, recentModels } from './model-library.js';
 import { filterLibraryItems } from './library-search.js';
@@ -209,6 +211,43 @@ document.querySelector('#app').innerHTML = `
 
     <aside class="panel" aria-label="预览与图片设置">
       <div class="model-panel" id="modelPanel">
+        <nav class="settings-category-navigation" aria-label="模型参数">
+          ${settingsCategoryButton('camera', '相机')}
+          ${settingsCategoryButton('post', '后处理')}
+          ${settingsCategoryButton('lighting', '灯光')}
+          ${settingsCategoryButton('material', '材质')}
+          ${parameterPresetTrigger}
+          <span class="category-indicator" aria-hidden="true"></span>
+        </nav>
+        ${parameterPresetPanel}
+        <div class="model-panel-scroll">
+          <div class="model-parameters">
+            <p class="model-panel-empty" id="modelPanelEmpty" hidden>选择上方的参数类别。</p>
+            <section class="settings-category-panel" id="settings-category-camera" data-settings-category-panel="camera" aria-labelledby="settings-toggle-camera">
+              <div class="settings-category-panel-inner">
+                <div class="panel-section camera-section">
+                  <h3 class="camera-group-heading">镜头取景</h3>
+                  ${controlTemplate('垂直视野', 'fov', 10, 90, 1, '°', '度')}
+                  ${controlTemplate('水平旋转', 'theta', -180, 180, 1, '°', '度')}
+                  ${controlTemplate('俯仰角', 'phi', 1, 179, 1, '°', '度')}
+                  ${controlTemplate('相机距离', 'radius', 0.000001, 10, 0.001, 'm', '米')}
+                  <h3 class="camera-group-heading">透视校正</h3>
+                  ${controlTemplate('垂直镜头偏移', 'verticalShift', -50, 50, 1, '%', '百分比')}
+                  <label class="switch-row camera-correction" for="buildingCorrection">
+                    <span><strong>建筑透视校正</strong><small id="buildingCorrectionHelp">保持相机角度，使画面中的竖直线平行。</small></span>
+                    <span class="switch-control"><input id="buildingCorrection" type="checkbox" role="switch" aria-label="建筑透视校正" aria-describedby="buildingCorrectionHelp"><i aria-hidden="true"></i></span>
+                  </label>
+                  <div class="camera-reset-actions">
+                    <button class="secondary-button" id="resetCamera" type="button">重置视角</button>
+                    <button class="secondary-button" id="undoCameraReset" type="button" hidden>撤销重置</button>
+                  </div>
+                  <p class="message camera-message" id="cameraMessage" role="status"></p>
+                </div>
+              </div>
+            </section>
+            ${studioPanelTemplate()}
+          </div>
+        </div>
         <details class="panel-section export-section" id="exportSettings">
           <summary class="export-heading" id="exportHeading">导出设置</summary>
           <div class="resolution-controls" role="group" aria-label="分辨率与比例">
@@ -281,44 +320,13 @@ document.querySelector('#app').innerHTML = `
             <p class="export-help export-capability" id="exportCapability"></p>
           </details>
         </details>
-        <nav class="settings-category-navigation" aria-label="模型参数">
-          ${settingsCategoryButton('camera', '相机')}
-          ${settingsCategoryButton('post', '后处理')}
-          ${settingsCategoryButton('lighting', '灯光')}
-          ${settingsCategoryButton('material', '材质')}
-          ${parameterPresetTrigger}
-        </nav>
-        ${parameterPresetPanel}
-        <div class="model-panel-scroll">
-          <div class="model-parameters">
-            <p class="model-panel-empty" id="modelPanelEmpty" hidden>选择上方的参数类别。</p>
-            <section class="settings-category-panel" id="settings-category-camera" data-settings-category-panel="camera" aria-labelledby="settings-toggle-camera">
-              <div class="settings-category-panel-inner">
-                <div class="panel-section camera-section">
-                  ${controlTemplate('垂直视野', 'fov', 10, 90, 1, '°', '度')}
-                  ${controlTemplate('水平旋转', 'theta', -180, 180, 1, '°', '度')}
-                  ${controlTemplate('俯仰角', 'phi', 1, 179, 1, '°', '度')}
-                  ${controlTemplate('相机距离', 'radius', 0.000001, 10, 0.001, 'm', '米')}
-                  ${controlTemplate('垂直镜头偏移', 'verticalShift', -50, 50, 1, '%', '百分比')}
-                  <label class="switch-row camera-correction" for="buildingCorrection">
-                    <span><strong>建筑透视校正</strong><small id="buildingCorrectionHelp">保持相机角度，使画面中的竖直线平行。</small></span>
-                    <span class="switch-control"><input id="buildingCorrection" type="checkbox" role="switch" aria-label="建筑透视校正" aria-describedby="buildingCorrectionHelp"><i aria-hidden="true"></i></span>
-                  </label>
-                  <div class="camera-reset-actions">
-                    <button class="secondary-button" id="resetCamera" type="button">重置视角</button>
-                    <button class="secondary-button" id="undoCameraReset" type="button" hidden>撤销重置</button>
-                  </div>
-                  <p class="message camera-message" id="cameraMessage" role="status"></p>
-                </div>
-              </div>
-            </section>
-            ${studioPanelTemplate()}
-          </div>
-        </div>
         <footer class="model-export-footer">
           <div class="model-export-actions">
             <div class="model-export-summary"><span>输出尺寸</span><strong id="exportFooterSummary">4096 × 4096 px</strong></div>
-            <button class="primary-button" id="exportButton" type="button" disabled><span class="button-label">导出 PNG</span></button>
+            <button class="primary-button" id="exportButton" type="button" disabled>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+              <span class="button-label">导出 PNG</span>
+            </button>
           </div>
           <p class="message" id="exportStatus" role="status"></p>
         </footer>
@@ -472,6 +480,8 @@ function setPreviewCaptureActive(active) {
 
 function setActiveSettingsCategory(category) {
   activeSettingsCategory = category;
+  const index = settingsCategoryButtons.findIndex((button) => button.dataset.settingsToggle === category);
+  modelPanel.style.setProperty('--active-category-index', String(Math.max(index, 0)));
   for (const button of settingsCategoryButtons) {
     button.setAttribute('aria-expanded', String(button.dataset.settingsToggle === category));
   }
@@ -1184,11 +1194,8 @@ function setControl(id, value) {
   if (id === 'radius') ensureRadiusCapacity(value);
   state[id] = value;
   const displayedValue = id === 'verticalShift' ? value * 100 : value;
-  document.querySelector(`#${id}Range`).value = displayedValue;
+  setPanelRange(document.querySelector(`#${id}Range`), displayedValue);
   document.querySelector(`#${id}Number`).value = displayedValue;
-  const range = document.querySelector(`#${id}Range`);
-  const percentage = (displayedValue - Number(range.min)) / (Number(range.max) - Number(range.min)) * 100;
-  range.style.setProperty('--range-progress', `${percentage}%`);
   if (state.loaded && ['theta', 'phi', 'fov', 'verticalShift'].includes(id)) {
     saveSharedCameraFraming(state);
   }

@@ -68,6 +68,11 @@
   font: inherit;
 }
 .parameter-presets button { cursor: pointer; }
+.parameter-preset-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
 .parameter-preset-list button {
   display: block;
   width: 100%;

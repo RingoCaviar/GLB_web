@@ -32,14 +32,14 @@ export function resetAppearanceVariant(viewer) {
 
 export function appearanceVariantTemplate() {
   return `<section class="appearance-variant-section" id="appearanceVariants" hidden>
-    <div class="appearance-variant-label"><strong>外观</strong><small id="appearanceVariantCount"></small></div>
-    <button class="appearance-variant-toggle" id="appearanceVariantToggle" type="button" aria-haspopup="listbox" aria-expanded="false">
+    <div class="appearance-variant-label"><strong>材质变体</strong><small id="appearanceVariantCount"></small></div>
+    <button class="appearance-variant-toggle" id="appearanceVariantToggle" type="button" aria-haspopup="listbox" aria-controls="appearanceVariantOptions" aria-expanded="false">
       <span class="appearance-variant-thumbnail" id="appearanceVariantThumbnail"><i>3D</i></span>
       <span><strong id="appearanceVariantName">原始外观</strong><small id="appearanceVariantMeta">模型内嵌外观</small></span><i aria-hidden="true">⌄</i>
     </button>
     <div class="appearance-variant-popover" id="appearanceVariantPopover" hidden>
-      <label>搜索外观<input id="appearanceVariantSearch" type="search" placeholder="输入名称" autocomplete="off"></label>
-      <div class="appearance-variant-options" id="appearanceVariantOptions" role="listbox"></div>
+      <label><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="appearanceVariantSearch" type="search" aria-label="搜索材质变体" placeholder="搜索材质变体" autocomplete="off"></label>
+      <div class="appearance-variant-options" id="appearanceVariantOptions" role="listbox" aria-label="材质变体"></div>
     </div>
   </section>`;
 }
@@ -103,7 +103,7 @@ export class AppearanceVariantSelector {
     this.root.querySelector('#appearanceVariantOptions').innerHTML = visible.map(({ value, label }) => `
       <button type="button" role="option" data-appearance-variant="${escapeHtml(value)}" aria-selected="${value === this.currentValue}">
         <span class="appearance-option-thumbnail">${this.thumbnailMarkup(value)}</span>
-        <span><strong>${escapeHtml(label)}</strong><small>${appearanceOptionMeta(value)}</small></span>
+        <strong>${escapeHtml(label)}</strong>
         <i aria-hidden="true">✓</i>
       </button>`).join('') || '<p class="appearance-variant-empty">没有匹配的外观</p>';
   }
@@ -134,6 +134,6 @@ export class AppearanceVariantSelector {
 
   thumbnailMarkup(value) {
     const thumbnail = this.thumbnails.get(value);
-    return thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="">` : '<i>3D</i>';
+    return thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="">` : '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>';
   }
 }

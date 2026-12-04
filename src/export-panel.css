@@ -34,7 +34,7 @@ body[data-theme="light"] .export-section {
   padding-block: 12px;
   color: var(--panel-control-ink);
   background: var(--panel-surface);
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 650;
   line-height: 1.35;
   list-style: none;

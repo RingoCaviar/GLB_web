@@ -76,8 +76,8 @@ async function readPinnedExportLayout(page) {
       footer: bounds('.model-export-footer'),
     };
   });
-  assert.ok(Math.abs(settings.top - panel.top) <= 1, '导出设置应置于参数面板顶部');
-  assert.ok(settings.bottom <= categories.top + 1, '导出设置应位于参数分类上方');
+  assert.ok(Math.abs(categories.top - panel.top) <= 1, '分类导航应位于面板顶部');
+  assert.ok(Math.abs(settings.bottom - footer.top) <= 1, '导出设置应紧邻底部导出操作');
   return { settings, heading, categories, footer };
 }
 
@@ -134,7 +134,9 @@ try {
   const selectedText = () => page.evaluate(() => window.getSelection().toString());
   await page.locator('label[for="fovNumber"]').dblclick();
   assert.equal(await selectedText(), '', '双击参数标签时不应选中文字');
-  await page.locator('#exportHeading').dblclick({ position: { x: 22, y: 22 } });
+  await page.locator('#exportHeading').click();
+  assert.equal(await page.locator('#exportSettings').getAttribute('open'), null);
+  await page.locator('#exportHeading').click();
   assert.equal(await selectedText(), '', '双击折叠标题时不应选中文字');
   assert.notEqual(await page.locator('#exportSettings').getAttribute('open'), null, '导出标题应保留原生折叠行为');
   await page.locator('#parameterPresetToggle').click();

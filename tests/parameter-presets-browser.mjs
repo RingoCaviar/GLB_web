@@ -239,6 +239,26 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await panel.isVisible(), false);
   }
+  const deletePreset = async (name, confirm) => {
+    const dialogPending = page.waitForEvent('dialog');
+    const clicking = panel.getByRole('button', { name: `删除预设「${name}」`, exact: true }).click();
+    const dialog = await dialogPending;
+    assert.equal(dialog.message(), `删除预设「${name}」？`);
+    if (confirm) await dialog.accept();
+    else await dialog.dismiss();
+    await clicking;
+  };
+  await open.click();
+  await deletePreset('透明出图', false);
+  assert.equal(await panel.getByRole('button', { name: '透明出图', exact: true }).isVisible(), true);
+  await deletePreset('透明出图', true);
+  assert.equal(await page.locator('#transparentToggle').isChecked(), false);
+  await page.reload();
+  await choose(0);
+  await open.click();
+  assert.equal(await panel.getByRole('button', { name: '透明出图', exact: true }).count(), 0);
+  await deletePreset('首选取景', true);
+  await panel.getByText('还没有预设。').waitFor();
   assert.deepEqual(errors, []);
   console.log('parameter presets browser tests passed');
 } finally {
