@@ -120,9 +120,28 @@ try {
   }
   await assertExportAction(page);
   await assertCategoryNavigation(page);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const highContrastMarker = await page.locator('.category-indicator').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return style.borderBottomStyle === 'solid' && parseFloat(style.borderBottomWidth) >= 2 &&
+      style.borderBottomColor !== getComputedStyle(element.parentElement).backgroundColor;
+  });
+  assert.ok(highContrastMarker, '系统强制颜色下应保留可见的分类指示线');
+  await page.emulateMedia({ forcedColors: 'none' });
   const desktopPinnedLayout = await readPinnedExportLayout(page);
   for (const tab of [post, lighting, material, camera]) {
     await tab.click();
+    if (tab === post) {
+      for (const slider of await page.locator('.ssao-tuning input').all()) {
+        const fullRow = await slider.evaluate((input) => {
+          const bounds = input.getBoundingClientRect();
+          const row = input.parentElement;
+          return bounds.width > 0 && Math.abs(bounds.width - row.clientWidth) < 1 &&
+            bounds.top >= row.querySelector('output').getBoundingClientRect().bottom;
+        });
+        assert.ok(fullRow, 'SSAO 滑杆应在数值下方占满整行');
+      }
+    }
     await page.waitForFunction(() => {
       const indicator = document.querySelector('.category-indicator').getBoundingClientRect();
       const active = document.querySelector('[data-settings-toggle][aria-expanded="true"]').getBoundingClientRect();

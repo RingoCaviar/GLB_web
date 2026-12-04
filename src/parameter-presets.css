@@ -105,6 +105,7 @@
 }
 .parameter-preset-form button:hover { background: color-mix(in srgb, var(--panel-accent) 20%, var(--panel-surface)); }
 #parameterPresetStatus { margin: 0; color: var(--panel-alert); }
+#parameterPresetStatus[data-kind="success"] { color: var(--panel-accent); }
 #parameterPresetStatus:empty { display: none; }
 @media (pointer: coarse), (max-width: 480px) {
   .parameter-presets :is(button, input) { min-height: 44px; }

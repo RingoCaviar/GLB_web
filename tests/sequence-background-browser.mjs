@@ -61,7 +61,7 @@ let browser;
 try {
   await server.listen();
   browser = await chromium.launch({ executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-webgl'] });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: true, reducedMotion: 'reduce' });
   page.setDefaultTimeout(12000);
   await page.route('**/__sequence/library', (route) => route.fulfill({ json: { products: [product], warnings: [] } }));
   await page.route('**/sequence-test/**', (route) => {
@@ -142,6 +142,7 @@ try {
   assert.equal(await stops.count(), initialStops + 1);
 
   const type = page.locator('#sequenceGradientType');
+  assert.ok((await type.boundingBox()).height >= 44, '触屏上的渐变类型选择器至少应高 44px');
   await type.selectOption('radial');
   const previousGradient = await backgroundImage();
   assert.match(previousGradient, /^radial-gradient\(/);

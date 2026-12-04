@@ -114,6 +114,21 @@ try {
   }
   await renameSelection(originalName);
 
+  const variantToggle = page.locator('#appearanceVariantToggle');
+  await variantToggle.press('Enter');
+  const search = page.locator('#appearanceVariantSearch');
+  await search.fill('ML');
+  await search.press('ArrowDown');
+  const focusedVariant = () => page.locator('[role="option"]:focus').getAttribute('data-appearance-variant');
+  assert.equal(await focusedVariant(), '0.5ML');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await focusedVariant(), '1ML');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await focusedVariant(), '0.5ML');
+  await page.keyboard.press('Enter');
+  assert.equal(await variantToggle.evaluate((button) => button === document.activeElement), true);
+  assert.equal(await page.locator('#appearanceVariantName').textContent(), '0.5ML');
+
   await page.locator('#settings-toggle-lighting').click();
   await assertLongNameFits(page.locator('#environmentCurrent strong'), page.locator('#environmentPickerToggle'));
   await page.locator('#environmentPickerToggle').click();

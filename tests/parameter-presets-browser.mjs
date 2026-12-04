@@ -252,6 +252,9 @@ try {
   await deletePreset('透明出图', false);
   assert.equal(await panel.getByRole('button', { name: '透明出图', exact: true }).isVisible(), true);
   await deletePreset('透明出图', true);
+  const receipt = panel.locator('[role="status"]');
+  assert.equal(await receipt.getAttribute('data-kind'), 'success');
+  assert.equal(await receipt.textContent(), '已删除「透明出图」。');
   assert.equal(await page.locator('#transparentToggle').isChecked(), false);
   await page.reload();
   await choose(0);

@@ -54,9 +54,23 @@ export class AppearanceVariantSelector {
     this.thumbnails = new Map();
     this.root.querySelector('#appearanceVariantToggle').addEventListener('click', () => this.togglePopover());
     this.root.querySelector('#appearanceVariantSearch').addEventListener('input', (event) => this.renderOptions(event.target.value));
+    const popover = this.root.querySelector('#appearanceVariantPopover');
+    popover.addEventListener('keydown', (event) => {
+      if (event.isComposing || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      const options = [...popover.querySelectorAll('[role="option"]')];
+      if (!options.length) return;
+      const current = options.indexOf(event.target);
+      const next = event.key === 'ArrowDown'
+        ? Math.min(current + 1, options.length - 1)
+        : current < 0 ? options.length - 1 : Math.max(0, current - 1);
+      event.preventDefault();
+      options[next].focus();
+    });
     this.root.querySelector('#appearanceVariantOptions').addEventListener('click', (event) => {
       const button = event.target.closest('[data-appearance-variant]');
-      if (button) this.select(button.dataset.appearanceVariant);
+      if (!button) return;
+      this.root.querySelector('#appearanceVariantToggle').focus({ preventScroll: true });
+      this.select(button.dataset.appearanceVariant);
     });
     document.addEventListener('click', (event) => {
       if (!this.root.hidden && !this.root.contains(event.target)) this.closePopover();
@@ -98,6 +112,8 @@ export class AppearanceVariantSelector {
   }
 
   renderOptions(query = '') {
+    const focusedValue = this.root.contains(document.activeElement)
+      ? document.activeElement.dataset.appearanceVariant : undefined;
     const normalized = query.trim().toLocaleLowerCase('zh-CN');
     const visible = this.options.filter(({ label }) => label.toLocaleLowerCase('zh-CN').includes(normalized));
     this.root.querySelector('#appearanceVariantOptions').innerHTML = visible.map(({ value, label }) => `
@@ -106,6 +122,9 @@ export class AppearanceVariantSelector {
         <strong>${escapeHtml(label)}</strong>
         <i aria-hidden="true">✓</i>
       </button>`).join('') || '<p class="appearance-variant-empty">没有匹配的外观</p>';
+    if (focusedValue !== undefined) {
+      this.root.querySelector(`[data-appearance-variant="${CSS.escape(focusedValue)}"]`)?.focus();
+    }
   }
 
   async select(value) {

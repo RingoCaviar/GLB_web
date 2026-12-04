@@ -395,9 +395,6 @@ body[data-theme="light"] .stage .stage-message.success { color: #1f633f; }
 .parameter-reset:hover:not(:disabled) { color: #c2f3d6; background: rgba(117,211,157,.09); }
 .parameter-reset:disabled { color: #59626b; cursor: default; opacity: .42; }
 em { padding-right: 7px; color: #6f7a85; font-size: 11px; font-style: normal; }
-.range { --range-progress: 0%; width: 100%; height: 24px; margin: 0; appearance: none; background: linear-gradient(to right, var(--parameter-accent) 0 var(--range-progress), var(--panel-control-border) var(--range-progress) 100%) center / 100% 3px no-repeat; cursor: pointer; }
-.range::-webkit-slider-thumb { width: 13px; height: 13px; appearance: none; border: 3px solid var(--parameter-surface, #111419); border-radius: 50%; background: var(--parameter-accent, #81dda8); box-shadow: 0 0 0 1px var(--parameter-accent, #81dda8); cursor: pointer; }
-.range::-moz-range-thumb { width: 9px; height: 9px; border: 3px solid var(--parameter-surface, #111419); border-radius: 50%; background: var(--parameter-accent, #81dda8); box-shadow: 0 0 0 1px var(--parameter-accent, #81dda8); cursor: pointer; }
 .secondary-button, .primary-button, .presets button { border: 1px solid #303740; cursor: pointer; transition: .18s ease; }
 .secondary-button { width: 100%; padding: 10px; border-radius: 8px; color: #bdc5cd; background: #181c22; font-size: 12px; }
 .secondary-button:hover { border-color: #56616d; background: #1d2229; }
@@ -508,9 +505,9 @@ em { padding-right: 7px; color: #6f7a85; font-size: 11px; font-style: normal; }
 .material-actions { margin-top: 15px; }
 .studio-range input:disabled { cursor: not-allowed; opacity: .38; }
 .ssao-tuning { display: grid; gap: 12px; margin: 15px 0 19px; }
-.ssao-tuning label { display: grid; grid-template-columns: 52px minmax(0, 1fr) 42px; align-items: center; gap: 8px; color: #9fa8b2; font-size: 11px; }
-.ssao-tuning input { width: 100%; min-width: 0; accent-color: #72d29b; }
-.ssao-tuning output { color: #75d39d; font: 11px ui-monospace, monospace; text-align: right; }
+.ssao-tuning label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--panel-space-1); color: #9fa8b2; font-size: 11px; }
+.ssao-tuning input { grid-area: 2 / 1 / 3 / -1; width: 100%; min-width: 0; accent-color: #72d29b; }
+.ssao-tuning output { grid-area: 1 / 2; color: #75d39d; font: 11px ui-monospace, monospace; text-align: right; }
 .collapsible-parameter-group { margin: 3px 0 18px; border: 1px solid #2c333b; border-radius: 8px; }
 .collapsible-parameter-group summary { display: flex; padding: 10px 12px; align-items: center; justify-content: space-between; color: #9fa8b2; cursor: pointer; font-size: 11px; }
 .collapsible-parameter-group[open] summary { margin-bottom: 13px; border-bottom: 1px solid #2c333b; }

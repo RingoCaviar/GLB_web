@@ -93,6 +93,10 @@ body[data-theme="light"] .sequence-background .switch-control input:focus-visibl
   background: var(--background-editor-surface);
 }
 
+@media (any-pointer: coarse) {
+  .sequence-background-row select { min-height: 44px; }
+}
+
 .sequence-background-row select { padding: 4px 9px; cursor: pointer; }
 .sequence-background-color input[type="color"] {
   width: 32px;

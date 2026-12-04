@@ -52,6 +52,11 @@ export function bindParameterPresetPanel({ capture, apply, onSaved }) {
   const input = form.querySelector('input');
   const status = form.querySelector('[role="status"]');
 
+  function showStatus(message, kind = 'error') {
+    status.textContent = message;
+    status.dataset.kind = kind;
+  }
+
   function positionPanel() {
     if (!panel.matches(':popover-open')) return;
     const anchor = trigger.getBoundingClientRect();
@@ -86,12 +91,12 @@ export function bindParameterPresetPanel({ capture, apply, onSaved }) {
           remaining = readPresets().filter((entry) => entry.name !== preset.name);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
         } catch {
-          status.textContent = '无法删除预设。请检查浏览器存储后重试。';
+          showStatus('无法删除预设。请检查浏览器存储后重试。');
           return;
         }
         status.textContent = '';
         renderList(remaining);
-        status.textContent = `已删除「${preset.name}」。`;
+        showStatus(`已删除「${preset.name}」。`, 'success');
         (list.querySelector('button') ?? input).focus();
       });
       item.append(button, remove);
@@ -106,7 +111,7 @@ export function bindParameterPresetPanel({ capture, apply, onSaved }) {
     try {
       renderList(readPresets());
     } catch {
-      status.textContent = '无法读取预设。请检查浏览器存储后重试。';
+      showStatus('无法读取预设。请检查浏览器存储后重试。');
       renderList([]);
     }
   });
@@ -126,20 +131,20 @@ export function bindParameterPresetPanel({ capture, apply, onSaved }) {
     event.preventDefault();
     const name = input.value.trim();
     if (!name) {
-      status.textContent = '请输入预设名称。';
+      showStatus('请输入预设名称。');
       input.focus();
       return;
     }
     try {
       const entries = readPresets();
       if (entries.some((entry) => entry.name === name)) {
-        status.textContent = '这个名称已使用，请换一个名称。';
+        showStatus('这个名称已使用，请换一个名称。');
         input.focus();
         return;
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify([{ ...capture(), name }, ...entries]));
     } catch {
-      status.textContent = '无法保存预设。请检查浏览器存储后重试。';
+      showStatus('无法保存预设。请检查浏览器存储后重试。');
       return;
     }
     form.reset();
