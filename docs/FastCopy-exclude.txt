@@ -1,0 +1,15 @@
+\node_modules\
+\.runtime\
+\dist\
+\.vite\
+\.scratch\right-panel-prototype\
+\.impeccable\
+\image_sequence\.generated\
+\.glb-viewer.pid
+\.glb-viewer-stop-requested
+\.glb-viewer-output.log
+\.glb-viewer-error.log
+\.glb-viewer-test-output.log
+\.glb-viewer-test-error.log
+\.vite-output.log
+\.vite-error.log
