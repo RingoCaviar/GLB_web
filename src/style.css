@@ -116,6 +116,28 @@ model-viewer { display: block; width: 100%; height: 100%; min-width: 0; min-heig
 .viewer-shell[data-mode="sequence"] .gesture-tip { bottom: 68px; }
 .frame-outline { position: absolute; inset: 0; z-index: 4; border: 1px solid rgba(185,242,210,.9); box-shadow: inset 0 0 0 1px rgba(4,12,8,.55), 0 0 20px rgba(76,201,130,.16); pointer-events: none; }
 .frame-label { position: absolute; top: 10px; left: 50%; z-index: 5; width: max-content; max-width: calc(100% - 24px); padding: 5px 8px; transform: translateX(-50%); border: 1px solid rgba(146,211,174,.28); border-radius: 6px; color: #d5f5e2; background: rgba(8,14,11,.87); font-size: 12px; line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+.focal-length-hint {
+  position: absolute;
+  z-index: 5;
+  inset: auto auto 12px 50%;
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: #fff;
+  background: rgba(18, 23, 23, .86);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease-out;
+}
+.focal-length-hint.visible { opacity: 1; transition-duration: 0s; }
+.library-open .focal-length-hint, .exporting .focal-length-hint,
+.viewer-shell[data-mode="sequence"] .focal-length-hint { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .focal-length-hint { transition: none; }
+}
 .viewer-shell[data-mode="model"].export-transparent .viewer-frame { background: repeating-conic-gradient(#e8e8e8 0% 25%, #d0d0d0 0% 50%) 50% / 16px 16px; }
 .viewer-shell[data-mode="model"].export-transparent model-viewer { background-color: transparent; }
 .exporting .frame-outline, .exporting .frame-label, .exporting .gesture-tip { display: none; }

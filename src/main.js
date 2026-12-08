@@ -213,6 +213,7 @@ document.querySelector('#app').innerHTML = `
             <button type="button" id="sequenceReset" aria-label="重置观看角度">重置</button>
           </div>
         </div>
+        <output class="focal-length-hint" id="focalLengthHint" aria-live="off"></output>
         <div class="frame-label" id="frameLabel">4096 × 4096 · 1:1</div>
         <div class="viewer-error" id="viewerError" hidden>
           <strong>模型载入失败</strong>
@@ -1407,6 +1408,18 @@ document.querySelector('#radiusNumber').removeAttribute('max');
 document.querySelector('#radiusNumber').disabled = true;
 document.querySelector('#radiusRange').disabled = true;
 
+const focalLengthHint = document.querySelector('#focalLengthHint');
+let focalLengthTimeout;
+
+function showFocalLength(verticalFov) {
+  // A full-frame sensor is 24 mm tall.
+  const millimeters = 12 / Math.tan(verticalFov * Math.PI / 360);
+  focalLengthHint.textContent = `等效焦距 ${millimeters.toFixed(1)} mm`;
+  focalLengthHint.classList.add('visible');
+  clearTimeout(focalLengthTimeout);
+  focalLengthTimeout = setTimeout(() => focalLengthHint.classList.remove('visible'), 800);
+}
+
 ['theta', 'phi', 'radius', 'fov', 'verticalShift'].forEach((id) => {
   const range = document.querySelector(`#${id}Range`);
   const number = document.querySelector(`#${id}Number`);
@@ -1440,6 +1453,7 @@ document.querySelector('#radiusRange').disabled = true;
         showCameraMessage('已解除近距的垂直视野限制。', 'success');
       }
       cameraMessage.dataset.fovLimited = String(resolved.limited || safety.corrected);
+      showFocalLength(value);
     }
     setControl(id, value);
     applyCamera({ immediate: ['fov', 'verticalShift'].includes(id) });
@@ -1690,6 +1704,7 @@ for (const button of document.querySelectorAll('[data-camera-reset]')) {
     clearCameraResetUndo();
     const id = button.dataset.cameraReset;
     setControl(id, cameraDefaults()[id]);
+    if (id === 'fov') showFocalLength(state.fov);
     await applyCamera({ immediate: true });
     updateCameraResetButtons();
   });

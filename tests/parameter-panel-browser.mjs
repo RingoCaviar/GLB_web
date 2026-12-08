@@ -281,9 +281,17 @@ try {
   assert.equal(await camera.getAttribute('aria-expanded'), 'true', '参数区外的 Esc 不应改变当前参数');
 
   const defaultFov = await cameraNumber.inputValue();
+  const focalHint = page.locator('#focalLengthHint');
+  await page.locator('#fovRange').press('ArrowRight');
+  const displayedFov = Number(await cameraNumber.inputValue());
+  const expectedMm = (12 / Math.tan(displayedFov * Math.PI / 360)).toFixed(1);
+  assert.equal(await focalHint.textContent(), `等效焦距 ${expectedMm} mm`);
+  assert.equal(await focalHint.evaluate((hint) => getComputedStyle(hint).opacity), '1');
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#focalLengthHint')).opacity === '0');
   const changedFov = String(Number(defaultFov) + 5);
   await cameraNumber.fill(changedFov);
   await cameraNumber.press('Tab');
+  assert.ok(await focalHint.evaluate((hint) => hint.classList.contains('visible')));
   await page.locator('#resetCamera').click();
   const undoCamera = page.locator('#undoCameraReset');
   await undoCamera.waitFor();
