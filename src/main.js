@@ -47,7 +47,9 @@ import { finalizePngExport } from './png-export.js';
 import {
   ExportQualityMode,
 } from './export-quality.js';
-import { ExportOptions } from './export-options.js';
+import {
+  aspectForDimensions, DEFAULT_EXPORT_OPTIONS, dimensionsForAspect, ExportOptions, RESOLUTION_ASPECTS, RESOLUTION_PRESETS,
+} from './export-options.js';
 import { hasRenderRestorationFailure, renderFixedSizeImage } from './fixed-size-render.js';
 import { ModelLoadingModule } from './model-loading.js';
 import { ModelViewerLoadingAdapter } from './model-viewer-loading-adapter.js';
@@ -73,7 +75,6 @@ const state = {
   buildingCorrection: sharedCameraFraming.buildingCorrection,
   ...exportOptions.getSnapshot(),
   maximumExportDimension: exportOptions.maximumDimension,
-  background: '#e8eaed',
   loaded: false,
   exporting: false,
   models,
@@ -255,22 +256,14 @@ document.querySelector('#app').innerHTML = `
               <label class="select-row compact-select-row" for="resolutionPreset">
                 <strong>分辨率</strong>
                 <select id="resolutionPreset">
-                  <option value="1024">1K</option>
-                  <option value="2048">2K</option>
-                  <option value="3072">3K</option>
-                  <option value="4096" selected>4K</option>
+                  ${RESOLUTION_PRESETS.map((size) => `<option value="${size}">${Number(size) / 1024}K</option>`).join('')}
                   <option value="custom">自定义</option>
                 </select>
               </label>
               <label class="select-row compact-select-row" for="resolutionAspect">
                 <strong>比例</strong>
                 <select id="resolutionAspect">
-                  <option value="1:1" selected>1 : 1</option>
-                  <option value="4:3">4 : 3</option>
-                  <option value="3:2">3 : 2</option>
-                  <option value="16:9">16 : 9</option>
-                  <option value="9:16">9 : 16</option>
-                  <option value="21:9">21 : 9</option>
+                  ${RESOLUTION_ASPECTS.map((ratio) => `<option value="${ratio}">${ratio.replace(':', ' : ')}</option>`).join('')}
                   <option value="custom" hidden disabled>跟随宽高</option>
                 </select>
               </label>
@@ -443,6 +436,7 @@ const contextMenu = document.querySelector('#modelContextMenu');
 const generateThumbnailButton = document.querySelector('#generateThumbnail');
 const contextMenuHint = document.querySelector('#contextMenuHint');
 const renderStudio = new RenderStudio(viewer, document.querySelector('#renderStudio'), { onMessage: showMessage });
+window.addEventListener('pagehide', () => renderStudio.flushPersist());
 const appearanceVariantSelector = new AppearanceVariantSelector(viewer, document.querySelector('#appearanceVariants'));
 const presets = bindParameterPresetPanel({
   capture: captureParameterPreset,
@@ -1613,35 +1607,30 @@ document.querySelector('#exportSizeRange').textContent = `每边支持 64–${ma
 exportCapabilityMessage.textContent = exportCapability.available
   ? `可设置上限 ${maximumExportDimension} px。设备 WebGL 纹理上限 ${exportCapability.textureSize} px，渲染缓冲上限 ${exportCapability.renderbufferSize} px。`
   : `可设置上限 ${maximumExportDimension} px。浏览器未提供 WebGL 尺寸上限，导出时将验证实际可用尺寸。`;
-const supportedPresets = [...resolutionPreset.options].filter((option) => {
-  if (option.value === 'custom') return false;
-  option.disabled = Number(option.value) > maximumExportDimension;
-  return !option.disabled;
-});
-if (resolutionPreset.selectedOptions[0].disabled) {
-  resolutionPreset.value = supportedPresets.at(-1)?.value ?? 'custom';
-}
+for (const option of resolutionPreset.options) option.disabled = Number(option.value) > maximumExportDimension;
 
 function updateBackgroundControls() {
   colorInput.disabled = state.transparent;
-  resetBackground.disabled = state.transparent || state.background === '#e8eaed';
+  resetBackground.disabled = state.transparent || state.background === DEFAULT_EXPORT_OPTIONS.background;
   document.querySelector('#exportBackgroundRow').hidden = state.transparent;
   document.querySelector('#exportBackgroundHelp').hidden = !state.transparent;
   shell.classList.toggle('export-transparent', state.transparent);
 }
 
 function setBackgroundColor(color) {
-  state.background = colorInput.value = color;
-  document.querySelector('#colorValue').textContent = color.toUpperCase();
-  shell.style.setProperty('--viewer-background', color);
-  updateBackgroundControls();
+  applyExportOptions(exportOptions.setOption('background', color));
 }
 
 colorInput.addEventListener('input', () => setBackgroundColor(colorInput.value));
-resetBackground.addEventListener('click', () => setBackgroundColor('#e8eaed'));
+resetBackground.addEventListener('click', () => setBackgroundColor(DEFAULT_EXPORT_OPTIONS.background));
 
 function applyExportOptions(snapshot = exportOptions.getSnapshot()) {
   Object.assign(state, snapshot, { maximumExportDimension: snapshot.maximumDimension });
+  resolutionPreset.value = snapshot.resolutionPreset;
+  resolutionAspect.value = snapshot.resolutionAspect;
+  colorInput.value = snapshot.background;
+  document.querySelector('#colorValue').textContent = snapshot.background.toUpperCase();
+  shell.style.setProperty('--viewer-background', snapshot.background);
   exportQualityInput.value = snapshot.exportQuality;
   textureDetailInput.value = snapshot.textureDetailMode;
   transparentToggle.checked = snapshot.transparent;
@@ -1671,22 +1660,12 @@ textureDetailInput.addEventListener('change', (event) => {
   applyExportOptions(exportOptions.setOption('textureDetailMode', event.target.value));
 });
 
-function greatestCommonDivisor(a, b) {
-  while (b) [a, b] = [b, a % b];
-  return a;
-}
-
-function actualExportAspect() {
-  const divisor = greatestCommonDivisor(state.width, state.height);
-  return `${state.width / divisor}:${state.height / divisor}`;
-}
-
 function updateExportSummary() {
   const dimensions = `${state.width} × ${state.height} px`;
   const background = state.transparent
     ? (state.preserveShadow ? '透明背景 · 保留阴影' : '透明背景')
     : '实色背景';
-  const aspect = resolutionAspect.value === 'custom' ? actualExportAspect() : resolutionAspect.value;
+  const aspect = resolutionAspect.value === 'custom' ? aspectForDimensions(state.width, state.height) : resolutionAspect.value;
   footerSummary.textContent = `${dimensions} · ${background}`;
   frameLabel.textContent = `${state.width} × ${state.height} · ${aspect}${state.transparent ? ` · ${background}` : ''}`;
   updateFramingGuide();
@@ -1716,11 +1695,14 @@ function updateDimensions({
   reportCorrection = false,
 } = {}) {
   if (!commit && ![width, height].every((value) => Number.isInteger(value) && value >= 64 && value <= maximumExportDimension)) return;
-  exportOptions.setOption('width', Number.isFinite(width) ? width : state.width);
-  const next = exportOptions.setOption('height', Number.isFinite(height) ? height : state.height);
+  const next = exportOptions.setResolution({
+    width: Number.isFinite(width) ? width : state.width,
+    height: Number.isFinite(height) ? height : state.height,
+    resolutionPreset: resolutionPreset.value,
+    resolutionAspect: aspect ?? (resolutionPreset.value === 'custom' ? undefined : resolutionAspect.value),
+  });
   if (next.width !== state.width || next.height !== state.height) exportDimensionRevision++;
-  state.width = next.width;
-  state.height = next.height;
+  Object.assign(state, next);
   if (commit) {
     widthInput.value = state.width;
     heightInput.value = state.height;
@@ -1728,31 +1710,19 @@ function updateDimensions({
       ? `已调整为 ${state.width} × ${state.height} px。每边需填写 64–${maximumExportDimension} 的整数。`
       : '';
   }
-  const customPreset = resolutionPreset.value === 'custom';
-  if (customPreset) {
-    const ratio = aspect && width === state.width && height === state.height ? aspect : actualExportAspect();
-    resolutionAspect.value = [...resolutionAspect.options].some((option) => option.value === ratio) ? ratio : 'custom';
-  }
-  customDimensions.hidden = !customPreset;
+  resolutionPreset.value = next.resolutionPreset;
+  resolutionAspect.value = next.resolutionAspect;
+  customDimensions.hidden = next.resolutionPreset !== 'custom';
   resetWidth.disabled = state.width === Math.min(4096, maximumExportDimension);
   resetHeight.disabled = state.height === Math.min(4096, maximumExportDimension);
   updateExportSummary();
 }
 
 function applyResolutionPreset({ aspectChanged = false } = {}) {
-  const customPreset = resolutionPreset.value === 'custom';
-  if (customPreset && !aspectChanged) {
-    updateDimensions({ width: state.width, height: state.height, aspect: resolutionAspect.value });
-    return;
-  }
-  if (!resolutionAspect.value || resolutionAspect.value === 'custom') resolutionAspect.value = '1:1';
   const aspect = resolutionAspect.value;
-  const [ratioWidth, ratioHeight] = aspect.split(':').map(Number);
-  const base = customPreset ? Math.max(state.width, state.height) : Number(resolutionPreset.value);
-  const ratio = ratioWidth / ratioHeight;
-  const width = ratio >= 1 ? base : Math.round(base * ratio);
-  const height = ratio >= 1 ? Math.round(base / ratio) : base;
-  updateDimensions({ width, height, aspect, reportCorrection: customPreset });
+  const resizeCustom = resolutionPreset.value === 'custom' && aspectChanged;
+  const size = resizeCustom ? dimensionsForAspect(Math.max(state.width, state.height), aspect) : state;
+  updateDimensions({ width: size.width, height: size.height, aspect, reportCorrection: resizeCustom });
 }
 
 function applySupportedDrawingBufferSize({ width, height }) {
@@ -1777,18 +1747,13 @@ function captureParameterPreset() {
       boundsDiagonal: modelBoundsDiagonal(),
       targetOffset: [target.x - center.x, target.y - center.y, target.z - center.z],
     },
-    output: {
-      ...exportOptions.getSnapshot(),
-      background: state.background,
-      resolutionPreset: resolutionPreset.value,
-      resolutionAspect: resolutionAspect.value,
-    },
+    output: exportOptions.getSnapshot(),
     studio: renderStudio.capturePresetParameters(),
   };
 }
 
 function restorePresetOutput(output) {
-  const { width, height, background } = output;
+  const { width, height } = output;
   resolutionPreset.value = output.resolutionPreset;
   resolutionAspect.value = output.resolutionAspect;
   if (!resolutionPreset.value || resolutionPreset.selectedOptions[0]?.disabled ||
@@ -1796,8 +1761,7 @@ function restorePresetOutput(output) {
     resolutionPreset.value = 'custom';
   }
   updateDimensions({ width, height, aspect: resolutionAspect.value, reportCorrection: true });
-  setBackgroundColor(background);
-  for (const option of ['exportQuality', 'textureDetailMode', 'transparent', 'preserveShadow']) {
+  for (const option of ['background', 'exportQuality', 'textureDetailMode', 'transparent', 'preserveShadow']) {
     exportOptions.setOption(option, output[option]);
   }
   applyExportOptions();

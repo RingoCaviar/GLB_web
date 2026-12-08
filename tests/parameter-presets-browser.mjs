@@ -178,8 +178,24 @@ try {
   assert.equal(Number(await materialValue()), 0.36);
   assert.match(await page.locator('#exportFooterSummary').textContent(), /1024 × 768/);
 
-  await page.reload();
+  // 让后面的跨模型用例在新页面首次加载预设的 HDRI。
+  await page.locator('#settings-toggle-lighting').click();
+  await page.locator('#resetLighting').click();
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    page.locator('#studioExposure').evaluate((range) => {
+      range.value = '1.25';
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      location.reload();
+    }),
+  ]);
   await choose(0);
+  assert.equal(await page.locator('#studioExposure').inputValue(), '1.25', '编辑光照后立即刷新也应记住最后一次修改');
+  assert.equal(await page.locator('#resolutionPreset').inputValue(), '1024');
+  assert.equal(await page.locator('#resolutionAspect').inputValue(), '4:3');
+  assert.equal(await page.locator('#backgroundColor').inputValue(), '#aabbcc');
+  assert.equal(await page.locator('#exportQuality').inputValue(), 'standard');
+  assert.equal(await page.locator('#textureDetailMode').inputValue(), 'base-level');
   await apply('透明出图');
   assert.equal(await page.locator('#thetaNumber').inputValue(), '-40');
   assert.equal(await page.locator('#transparentToggle').isChecked(), true);

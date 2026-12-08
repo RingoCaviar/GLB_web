@@ -129,7 +129,19 @@ try {
   await assertDownloadSize(download, 640, 480);
   assert.match(await result.textContent(), /已导出 640 × 480 PNG/, '完成提示应报告当前下载的尺寸');
 
+  await backgroundColor.fill('#345678');
   await transparentLabel.click();
+  await page.locator('#preserveShadowToggle').check();
+  await page.reload();
+  await page.locator('[data-model-id]').first().click();
+  await page.locator('#modelStatus.ready').waitFor({ timeout: 60000 });
+  assert.equal(await transparent.isChecked(), true, '刷新后应恢复透明背景');
+  assert.equal(await page.locator('#preserveShadowToggle').isChecked(), true);
+  assert.equal(await backgroundColor.inputValue(), '#345678');
+  assert.equal(await preset.inputValue(), 'custom');
+  assert.equal(await aspect.inputValue(), 'custom');
+  assert.match(await frameLabel.textContent(), /672 × 480.*透明背景/);
+  await page.locator('#preserveShadowToggle').uncheck();
   const [transparentDownload] = await Promise.all([page.waitForEvent('download'), exportButton.click()]);
   await assertDownloadSize(transparentDownload, 672, 480);
   const corner = await sharp(await transparentDownload.path())
