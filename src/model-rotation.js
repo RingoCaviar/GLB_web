@@ -31,13 +31,10 @@ export function saveModelRotation(modelId, turns) {
   } catch { /* Keep the in-session pose when storage is unavailable. */ }
 }
 
-function isFixedNode(node) {
-  return Boolean(node.isLight || node.isCamera || node.parent?.target === node);
-}
-
 // A glTF light can itself parent a mesh. Insert a transform only where the
 // hierarchy crosses between a fixed object and geometry that should rotate.
-function createRotationMounts(model) {
+function createRotationMounts(model, bakedShadows) {
+  const isFixedNode = (node) => Boolean(node.isLight || node.isCamera || node.parent?.target === node || bakedShadows.has(node));
   const boundaries = [];
   model.traverse((node) => {
     if (node !== model && isFixedNode(node) !== isFixedNode(node.parent)) boundaries.push(node);
@@ -63,7 +60,9 @@ export class ModelRotation {
     this.model = this.scene.model;
     this.origin = this.model.position.clone();
     this.originalOrientation = this.model.quaternion.clone();
-    this.pivotOffset = new Vector3().copy(viewer.getBoundingBoxCenter()).sub(this.origin);
+    this.center = new Vector3().copy(viewer.getBoundingBoxCenter());
+    this.originalSize = new Vector3().copy(viewer.getDimensions());
+    this.pivotOffset = this.center.clone().sub(this.origin);
     this.rotation = new Quaternion();
     this.turns = ORIGINAL;
     this.mounts = null;
@@ -84,7 +83,7 @@ export class ModelRotation {
     if (!validTurns(turns) || turns.every((turn, index) => turn === this.turns[index])) return;
     this.turns = turns;
     if (!this.mounts) {
-      this.mounts = createRotationMounts(this.model);
+      this.mounts = createRotationMounts(this.model, this.scene.bakedShadows);
       this.originalMatrixInverse = this.model.matrix.clone().invert();
     }
     const [x, y, z] = turns.map((turn) => turn * QUARTER_TURN);
@@ -103,7 +102,12 @@ export class ModelRotation {
         mount.matrixWorldNeedsUpdate = true;
       }
     }
-    this.scene.updateBoundingBox();
+    this.model.updateWorldMatrix(true, true);
+    // Quarter turns permute the original bounds exactly. Rescanning vertices
+    // would reclassify transparent ground shadows in the model's new pose.
+    const size = this.scene.size.copy(this.originalSize).applyQuaternion(this.rotation);
+    size.set(Math.abs(size.x), Math.abs(size.y), Math.abs(size.z));
+    this.scene.boundingBox.setFromCenterAndSize(this.center, size);
     this.scene.updateShadow();
     this.scene.queueRender();
   }

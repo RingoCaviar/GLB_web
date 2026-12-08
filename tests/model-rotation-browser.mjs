@@ -13,23 +13,33 @@ const executablePath = [
 assert.ok(executablePath, '模型旋转回归需要 Chromium 浏览器');
 
 // An off-origin, asymmetric triangle makes both the pivot and the direction observable.
-const vertices = Buffer.alloc(36);
-[0, 0, 0, 4, 0, 0, 0, 2, 1].forEach((value, index) => vertices.writeFloatLE(value, index * 4));
+const points = [0, 0, 0, 4, 0, 0, 0, 2, 1, -2, 0, -1, -2, 0, 2, 6, 0, -1, 6, 0, 2];
+const vertices = Buffer.alloc(4 * points.length);
+points.forEach((value, index) => vertices.writeFloatLE(value, index * 4));
 const fixture = {
   asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }],
   extensionsUsed: ['KHR_lights_punctual'],
   extensions: { KHR_lights_punctual: { lights: [{ type: 'directional', intensity: 0.5 }] } },
   cameras: [{ type: 'perspective', perspective: { yfov: 0.8, znear: 0.01 } }],
   nodes: [
-    { translation: [5, 6, 7], children: [1] },
+    { translation: [5, 6, 7], children: [1, 4] },
     { extensions: { KHR_lights_punctual: { light: 0 } }, children: [2, 3] },
-    { mesh: 0 }, { camera: 0, translation: [2, 1, 5] },
+    { mesh: 0 }, { camera: 0, translation: [2, 1, 5] }, { mesh: 1, name: 'BakedGroundShadow' },
   ],
-  meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
-  materials: [{ doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [1, 0.03, 0.01, 1], metallicFactor: 0 } }],
-  buffers: [{ uri: 'data:application/octet-stream;base64,' + vertices.toString('base64'), byteLength: 36 }],
-  bufferViews: [{ buffer: 0, byteLength: 36, target: 34962 }],
-  accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [4, 2, 1] }],
+  meshes: [
+    { primitives: [{ attributes: { POSITION: 0 }, material: 0 }] },
+    { primitives: [{ attributes: { POSITION: 1 }, material: 1, mode: 5 }] },
+  ],
+  materials: [
+    { doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [1, 0.03, 0.01, 1], metallicFactor: 0 } },
+    { alphaMode: 'BLEND', doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [0, 0, 0, 0.18] } },
+  ],
+  buffers: [{ uri: 'data:application/octet-stream;base64,' + vertices.toString('base64'), byteLength: vertices.length }],
+  bufferViews: [{ buffer: 0, byteLength: vertices.length, target: 34962 }],
+  accessors: [
+    { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [4, 2, 1] },
+    { bufferView: 0, byteOffset: 36, componentType: 5126, count: 4, type: 'VEC3', min: [-2, 0, -1], max: [6, 0, 2] },
+  ],
 };
 
 const port = await new Promise((resolve, reject) => {
@@ -47,6 +57,17 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 840 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  const catalog = ['A', 'B'].map((name) => ({
+    id: name + '.glb', name, folderPath: '', url: '/models/' + name + '.glb', addedAt: 0,
+  }));
+  const showFixtureModels = async () => {
+    await page.evaluate(async (entries) => {
+      const { models } = await import('/src/model-library.js');
+      models.splice(0, models.length, ...entries);
+    }, catalog);
+    await page.locator('#openLibrary').click();
+  };
+  await page.route('**/__thumbnail/capability', (route) => route.fulfill({ json: { writable: true } }));
   await page.route(/\/models\/[^?]*\.glb$/, (route) => route.fulfill({ json: fixture }));
   await page.route('**/__lighting-default/current', (route) => route.fulfill({
     json: { lighting: { preset: 'neutral', environmentRotationX: -25, environmentRotationY: 32 } },
@@ -72,6 +93,7 @@ try {
       size: xyz(element.getDimensions()), center: xyz(element.getBoundingBoxCenter()),
       matrix: scene.model.matrix.toArray(),
       fixtures: fixtures.sort((a, b) => a.id - b.id).flatMap((node) => node.matrixWorld.toArray()),
+      bakedShadows: [...scene.bakedShadows].map((mesh) => ({ visible: mesh.visible, matrix: mesh.matrixWorld.toArray() })),
       camera: [theta, phi, radius, ...xyz(element.getCameraTarget()), element.getFieldOfView(), ...scene.getCamera().matrixWorld.toArray()],
       lighting: [element.environmentImage, element.skyboxImage, element.exposure, element.shadowIntensity,
         ...scene.environmentRotation.toArray(), ...scene.backgroundRotation.toArray()],
@@ -100,6 +122,7 @@ try {
   };
 
   await page.goto(server.resolvedUrls.local[0]);
+  await showFixtureModels();
   await choose(0);
   assert.ok(await reset.isDisabled(), '初始朝向应无需复位');
   await page.locator('#phiNumber').fill('90');
@@ -119,6 +142,8 @@ try {
   near(start.size, [4, 2, 1]);
   near(start.center, [7, 7, 7.5]);
   assert.ok(start.fixtures.length >= 48, '应测量模型内嵌灯光、光照目标和相机');
+  assert.equal(start.bakedShadows.length, 1);
+  assert.equal(start.bakedShadows[0].visible, false);
   assert.ok(await pngShape() > 1.4, '初始 PNG 的模型应为横向');
   await turn('Z');
   const rotated = await snapshot();
@@ -127,6 +152,9 @@ try {
   near(rotated.center, start.center);
   near(rotated.camera, start.camera);
   near(rotated.fixtures, start.fixtures);
+  assert.equal(rotated.bakedShadows.length, 1);
+  assert.equal(rotated.bakedShadows[0].visible, false);
+  near(rotated.bakedShadows[0].matrix, start.bakedShadows[0].matrix);
   assert.deepEqual(rotated.lighting, start.lighting);
   assert.ok(await pngShape() < 0.73, 'Z 轴旋转后的 PNG 应为纵向');
   await turn('X');
@@ -148,11 +176,29 @@ try {
   await choose(1);
   near((await snapshot()).matrix, start.matrix);
   await page.reload();
+  await showFixtureModels();
   await choose(0);
   near((await snapshot()).matrix, mixed.matrix);
   await reset.click();
   near((await snapshot()).matrix, start.matrix);
   assert.ok(await reset.isDisabled());
+  const radiusInput = page.locator('#radiusNumber');
+  const originalRadius = await radiusInput.inputValue();
+  await radiusInput.fill('0.8');
+  await radiusInput.press('Tab');
+  await viewer.evaluate(async (element) => { await element.updateComplete; element.jumpCameraToGoal(); });
+  const closeup = await snapshot();
+  near([closeup.camera[2]], [0.8]);
+  await turn('Y');
+  near((await snapshot()).camera, closeup.camera);
+  const track = await page.locator('#radiusRange').evaluate((range) => [
+    parseFloat(range.style.getPropertyValue('--range-progress')),
+    (range.valueAsNumber - Number(range.min)) * 100 / (Number(range.max) - Number(range.min)),
+  ]);
+  near([track[0]], [track[1]]);
+  await reset.click();
+  await radiusInput.fill(originalRadius);
+  await radiusInput.press('Tab');
   await turn('Z');
   const presets = page.getByRole('button', { name: '预设', exact: true });
   await presets.click();
@@ -163,6 +209,17 @@ try {
   await page.getByRole('button', { name: '侧放', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#message').textContent.includes('已应用「侧放」'));
   near((await snapshot()).matrix, rotated.matrix);
+  await page.evaluate(() => {
+    const key = 'glb-viewer:parameter-presets:v1';
+    const [legacy] = JSON.parse(localStorage.getItem(key));
+    delete legacy.modelRotation;
+    localStorage.setItem(key, JSON.stringify([{ ...legacy, name: '旧取景' }]));
+  });
+  await presets.click();
+  await page.getByRole('button', { name: '旧取景', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#message').textContent.includes('已应用「旧取景」'));
+  near((await snapshot()).matrix, start.matrix);
+  await turn('Z');
 
   // Generate model A's cover while model B is active. Intercept the save before it touches disk.
   await page.locator('#openLibrary').click();
@@ -179,6 +236,31 @@ try {
   assert.ok(coverAspect < 0.73, '模型封面应使用该模型保存的纵向朝向');
   await page.locator('[data-mode="sequence"]').first().click();
   assert.equal(await reset.isVisible(), false);
+
+  // A late material from a previous selection must never apply its saved pose to the new model.
+  await page.reload();
+  await showFixtureModels();
+  await viewer.evaluate((element) => {
+    element.addEventListener('load', () => {
+      const material = element.model.materials[0];
+      const loaded = material.ensureLoaded();
+      material.ensureLoaded = async () => {
+        await loaded;
+        await new Promise((resolve) => { window.releaseInterruptedMaterial = resolve; });
+      };
+    }, { once: true });
+  });
+  const cards = page.locator('.recent-grid [data-model-id]');
+  await cards.first().click();
+  await page.waitForFunction(() => typeof window.releaseInterruptedMaterial === 'function');
+  await page.locator('#openLibrary').dispatchEvent('click');
+  await cards.nth(1).dispatchEvent('click');
+  await page.locator('#modelStatus.ready').waitFor();
+  await turn('Y');
+  const current = await snapshot();
+  await page.evaluate(() => window.releaseInterruptedMaterial());
+  near((await snapshot()).matrix, current.matrix);
+  assert.equal((await page.locator('#modelStatus.ready').textContent()).trim(), 'B');
   assert.deepEqual(errors, []);
   console.log('模型旋转、固定相机与灯光、PNG、预设、封面和按模型记忆通过。');
 } finally {

@@ -664,12 +664,13 @@ export class RenderStudio {
     }
   }
 
-  async loadModel(modelId) {
+  async loadModel(modelId, signal) {
     this.flushPersist();
     this.clearResetFeedback();
     this.closeProjectLightingConfirmation();
     await this.defaultLightingReady;
     const appearance = await this.resolveAppearance(modelId);
+    signal?.throwIfAborted();
     this.defaultLighting = appearance.projectDefault;
     syncProjectLightingAccess(this, appearance);
     this.modelId = modelId;

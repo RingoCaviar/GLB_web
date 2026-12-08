@@ -52,7 +52,7 @@ export class ModelLoadingModule {
     }
 
     try {
-      await this.prepareModel(model);
+      await this.prepareModel(model, { signal: loadController.signal });
       if (revision !== this.#revision) return { status: ModelLoadResult.CANCELLED, model };
       this.#snapshot = { status: ModelLoadResult.READY, model, error: null };
       return this.getSnapshot();

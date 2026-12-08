@@ -1144,24 +1144,30 @@ async function cancelFixedSizeRender() {
   await activeExportTask;
 }
 
-async function prepareLoadedModel(model) {
+async function prepareLoadedModel(model, { signal }) {
   state.loaded = true;
   await Promise.all((viewer.model?.materials ?? []).map((material) => material.ensureLoaded()));
+  signal.throwIfAborted();
   modelRotation = new ModelRotation(viewer);
   modelRotation.set(loadModelRotation(model.id));
   await viewer.updateFraming();
+  signal.throwIfAborted();
   await applyViewerCameraFraming(viewer, { ...state, radius: 'auto' }, { immediate: true });
+  signal.throwIfAborted();
   modelBounds = createBounds(viewer.getBoundingBoxCenter(), viewer.getDimensions());
   const initialOrbit = viewer.getCameraOrbit();
   if (Number.isFinite(initialOrbit.radius) && initialOrbit.radius > 0) {
     initializeRadiusControl(initialOrbit.radius);
     lastSafeRadius = initialOrbit.radius;
     await updateMinimumRadius();
+    signal.throwIfAborted();
   }
   await applyCamera({ immediate: true });
+  signal.throwIfAborted();
   const shiftCapability = verticalLensShiftCapability(viewer);
   state.renderQuality = { ...state.renderQuality, ...applyMaximumTextureQuality(viewer) };
-  await renderStudio.loadModel(model.id);
+  await renderStudio.loadModel(model.id, signal);
+  signal.throwIfAborted();
   appearanceVariantSelector.loadModel(model);
   setStatus(model.name, 'ready');
   syncSettingsAvailability();
@@ -1170,7 +1176,7 @@ async function prepareLoadedModel(model) {
   exportButton.disabled = false;
   if (!shiftCapability.available) showCameraMessage('当前设备无法使用垂直镜头偏移和建筑透视校正。', 'error');
   showMessage(state.renderQuality.compatibility ? '' : '当前浏览器使用通用纹理过滤。');
-  requestAnimationFrame(syncCameraFromViewer);
+  requestAnimationFrame(() => { if (!signal.aborted) syncCameraFromViewer(); });
 }
 
 const modelLoading = new ModelLoadingModule({
@@ -1286,7 +1292,9 @@ function calculateSafeRadius(radius, theta = state.theta, phi = state.phi, previ
 
 function setRadiusInputMinimum(minimum) {
   currentMinimumRadius = minimum;
-  document.querySelector('#radiusRange').min = minimum;
+  const range = document.querySelector('#radiusRange');
+  range.min = minimum;
+  setPanelRange(range, range.value);
   document.querySelector('#radiusNumber').min = minimum;
 }
 
@@ -1859,10 +1867,8 @@ async function applyParameterPreset(preset) {
     if (!unmatchedVariant) await appearanceVariantSelector.select(preset.variant ?? APPEARANCE_ORIGINAL_VALUE);
     const { unmatchedMaterials, missingEnvironment, environmentReady } = await renderStudio.applyPresetParameters(preset.studio, sameModel);
     const limitedOutput = restorePresetOutput(preset.output);
-    if (preset.modelRotation) {
-      modelRotation.set(preset.modelRotation);
-      finishModelRotation();
-    }
+    modelRotation.set(preset.modelRotation);
+    finishModelRotation();
     await restorePresetCamera(preset.camera, sameModel);
     const notes = [];
     if (unmatchedVariant) notes.push('未匹配外观变体');
