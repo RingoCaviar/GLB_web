@@ -30,7 +30,7 @@ export const parameterPresetTrigger = `
 
 export const parameterPresetPanel = `
   <section class="parameter-presets" id="parameterPresets" popover aria-label="参数预设" aria-describedby="parameterPresetDescription">
-    <p class="parameter-preset-description" id="parameterPresetDescription">保存当前取景、灯光、材质和导出设置。<br>点击预设名称即可应用。</p>
+    <p class="parameter-preset-description" id="parameterPresetDescription">保存当前模型朝向、取景、灯光、材质和导出设置。<br>点击预设名称即可应用。</p>
     <p class="parameter-preset-empty" id="parameterPresetEmpty">还没有预设。</p>
     <ul class="parameter-preset-list" id="parameterPresetList" aria-label="已保存的预设" hidden></ul>
     <form class="parameter-preset-form">

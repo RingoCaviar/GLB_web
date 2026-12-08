@@ -53,6 +53,7 @@ import {
 import { hasRenderRestorationFailure, renderFixedSizeImage } from './fixed-size-render.js';
 import { ModelLoadingModule } from './model-loading.js';
 import { ModelViewerLoadingAdapter } from './model-viewer-loading-adapter.js';
+import { loadModelRotation, ModelRotation, saveModelRotation } from './model-rotation.js';
 import { APPEARANCE_ORIGINAL_VALUE, AppearanceVariantSelector, appearanceOptionMeta, appearanceOptions } from './appearance-variants.js';
 import { readExportDimensionCapability } from './webgl-capabilities.js';
 import { DEFAULT_SHARED_CAMERA_FRAMING, loadSharedCameraFraming, sanitizeSharedCameraFraming, saveSharedCameraFraming } from './shared-camera-framing.js';
@@ -107,6 +108,7 @@ let minimumRadiusUpdate = Promise.resolve();
 let cameraApplySequence = 0;
 let cameraSyncSequence = 0;
 let modelBounds = null;
+let modelRotation = null;
 let currentMinimumRadius = 0.000001;
 let lastSafeRadius = state.radius;
 
@@ -204,10 +206,20 @@ document.querySelector('#app').innerHTML = `
           </div>
         </section>
       </div>
-      <p class="model-gesture-tip" id="gestureTip">
-        <span class="mouse-gesture-copy">左键拖动旋转 · 滚轮缩放 · 右键拖动平移</span>
-        <span class="touch-gesture-copy">单指拖动旋转 · 双指捏合缩放</span>
-      </p>
+      <div class="model-stage-tools">
+        <div class="model-rotation" role="group" aria-labelledby="rotationLabel">
+          <span id="rotationLabel">模型旋转</span>
+          <div class="rotation-axes">
+            ${['X', 'Y', 'Z'].map((axis) => `<button type="button" data-rotation-axis="${axis}" aria-label="绕 ${axis} 轴旋转 90°" title="绕 ${axis} 轴旋转 90°" disabled><b>${axis}</b><span>+90°</span></button>`).join('')}
+          </div>
+          <button type="button" id="resetModelRotation" aria-label="恢复模型原始朝向" title="恢复模型原始朝向" disabled>${parameterResetIcon}复位</button>
+          <span class="rotation-status" role="status"></span>
+        </div>
+        <p class="model-gesture-tip" id="gestureTip">
+          <span class="mouse-gesture-copy">左键拖动旋转视角 · 滚轮缩放 · 右键拖动平移</span>
+          <span class="touch-gesture-copy">单指拖动旋转视角 · 双指捏合缩放</span>
+        </p>
+      </div>
     </section>
 
     <aside class="panel" aria-label="预览与图片设置">
@@ -453,6 +465,9 @@ const settingsCategoryPanels = [...modelPanel.querySelectorAll('[data-settings-c
 let activeSettingsCategory = null;
 let previewCaptureActive = false;
 let applyingParameterPreset = false;
+const rotationButtons = [...document.querySelectorAll('[data-rotation-axis]')];
+const rotationReset = document.querySelector('#resetModelRotation');
+const rotationStatus = document.querySelector('.rotation-status');
 
 function syncSettingsAvailability() {
   const previewLocked = previewCaptureActive || applyingParameterPreset;
@@ -464,8 +479,35 @@ function syncSettingsAvailability() {
     panel.setAttribute('aria-hidden', String(!active));
   }
   viewer.inert = previewLocked;
-  presets.setAvailable(!previewLocked && state.mode === 'model' && state.loaded && status.classList.contains('ready'));
+  const modelReady = !previewLocked && state.mode === 'model' && state.loaded && status.classList.contains('ready');
+  presets.setAvailable(modelReady);
+  for (const button of rotationButtons) button.disabled = !modelReady;
+  rotationReset.disabled = !modelReady || !modelRotation || modelRotation.isOriginal;
 }
+
+function finishModelRotation() {
+  modelBounds = createBounds(viewer.getBoundingBoxCenter(), viewer.getDimensions());
+  const { theta, phi, radius } = viewer.getCameraOrbit();
+  // Updating model-viewer's native limit jumps the camera to its goal. Only
+  // update the inputs here; the next camera interaction applies the new limit.
+  setRadiusInputMinimum(Math.min(radius, calculateMinimumRadius(theta * 180 / Math.PI, phi * 180 / Math.PI)));
+  saveModelRotation(state.selectedModel.id, modelRotation.turns);
+  syncSettingsAvailability();
+}
+
+for (const button of rotationButtons) {
+  button.addEventListener('click', () => {
+    const axis = button.dataset.rotationAxis;
+    modelRotation.turn(axis);
+    finishModelRotation();
+    rotationStatus.textContent = `已绕 ${axis} 轴旋转 90°。`;
+  });
+}
+rotationReset.addEventListener('click', () => {
+  modelRotation.set();
+  finishModelRotation();
+  rotationStatus.textContent = '已恢复模型原始朝向。';
+});
 
 function setPreviewCaptureActive(active) {
   previewCaptureActive = active;
@@ -829,7 +871,8 @@ function finishThumbnailVariantChoice(value) {
 
 async function createAndSaveModelThumbnail(model, chooseVariant) {
   const appearance = await resolveModelAppearance(model.id);
-  const dataUrl = await createModelThumbnail(model.url, appearance, state, { chooseVariant });
+  const rotation = model.id === state.selectedModel?.id && modelRotation ? modelRotation.turns : loadModelRotation(model.id);
+  const dataUrl = await createModelThumbnail(model.url, appearance, state, { chooseVariant, rotation });
   const result = await saveModelThumbnail(model.id, dataUrl);
   model.thumbnailUrl = result.thumbnailUrl;
   model.hasDedicatedThumbnail = true;
@@ -1055,6 +1098,8 @@ async function downloadSequenceFrame() {
 
 async function resetModelRuntime() {
   state.loaded = false;
+  modelRotation = null;
+  rotationStatus.textContent = '';
   syncSettingsAvailability();
   clearCameraResetUndo();
   showCameraMessage('');
@@ -1102,6 +1147,8 @@ async function cancelFixedSizeRender() {
 async function prepareLoadedModel(model) {
   state.loaded = true;
   await Promise.all((viewer.model?.materials ?? []).map((material) => material.ensureLoaded()));
+  modelRotation = new ModelRotation(viewer);
+  modelRotation.set(loadModelRotation(model.id));
   await viewer.updateFraming();
   await applyViewerCameraFraming(viewer, { ...state, radius: 'auto' }, { immediate: true });
   modelBounds = createBounds(viewer.getBoundingBoxCenter(), viewer.getDimensions());
@@ -1137,6 +1184,10 @@ async function selectModel(model) {
   if (!model) return;
   const task = modelLoading.select(model);
   const snapshot = modelLoading.getSnapshot();
+  if (snapshot.status === 'ready') {
+    closeModelLibrary();
+    return;
+  }
   state.selectedModel = snapshot.model;
   state.modelLibraryOpen = false;
   syncLibraryLayout();
@@ -1233,14 +1284,16 @@ function calculateSafeRadius(radius, theta = state.theta, phi = state.phi, previ
   });
 }
 
+function setRadiusInputMinimum(minimum) {
+  currentMinimumRadius = minimum;
+  document.querySelector('#radiusRange').min = minimum;
+  document.querySelector('#radiusNumber').min = minimum;
+}
+
 function updateMinimumRadius(theta = state.theta, phi = state.phi) {
   const minimum = calculateMinimumRadius(theta, phi);
   if (!Number.isFinite(minimum) || minimum <= 0) return minimumRadiusUpdate;
-  currentMinimumRadius = minimum;
-  const radiusRange = document.querySelector('#radiusRange');
-  const radiusNumber = document.querySelector('#radiusNumber');
-  radiusRange.min = minimum;
-  radiusNumber.min = minimum;
+  setRadiusInputMinimum(minimum);
   viewer.minCameraOrbit = `auto 1deg ${minimum}m`;
   minimumRadiusUpdate = viewer.updateComplete;
   return minimumRadiusUpdate;
@@ -1740,6 +1793,7 @@ function captureParameterPreset() {
   const center = viewer.getBoundingBoxCenter();
   return {
     modelId: state.selectedModel.id,
+    modelRotation: modelRotation.turns,
     variant: viewer.variantName ?? null,
     camera: {
       ...sanitizeSharedCameraFraming(state),
@@ -1805,6 +1859,10 @@ async function applyParameterPreset(preset) {
     if (!unmatchedVariant) await appearanceVariantSelector.select(preset.variant ?? APPEARANCE_ORIGINAL_VALUE);
     const { unmatchedMaterials, missingEnvironment, environmentReady } = await renderStudio.applyPresetParameters(preset.studio, sameModel);
     const limitedOutput = restorePresetOutput(preset.output);
+    if (preset.modelRotation) {
+      modelRotation.set(preset.modelRotation);
+      finishModelRotation();
+    }
     await restorePresetCamera(preset.camera, sameModel);
     const notes = [];
     if (unmatchedVariant) notes.push('未匹配外观变体');

@@ -13,6 +13,7 @@
     "test:shared-camera": "node tests/shared-camera-framing.mjs",
     "test:camera-application": "node tests/camera-framing-application.mjs",
     "test:camera-reset-browser": "node tests/camera-reset-browser.mjs",
+    "test:model-rotation-browser": "node tests/model-rotation-browser.mjs",
     "test:vertical-shift": "node tests/vertical-lens-shift.mjs",
     "test:vertical-shift-projection": "node tests/vertical-lens-shift-projection.mjs",
     "test:vertical-shift-browser": "npm run build && node tests/vertical-lens-shift-browser.mjs",

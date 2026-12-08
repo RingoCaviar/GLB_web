@@ -39,7 +39,12 @@ try {
 
   const folder = page.locator('[data-thumbnail-folder="胰岛素笔"]');
   assert.equal(await folder.locator('.thumbnail img').count(), 1, '已有模型封面的文件夹应显示缩略图');
-  assert.match(await folder.locator('.thumbnail img').getAttribute('src'), /\.cover\.webp/, '文件夹缩略图应使用模型封面');
+  const cover = new URL(await folder.locator('.thumbnail img').getAttribute('src'), page.url());
+  if (cover.pathname === '/__thumbnail/file') {
+    assert.match(cover.searchParams.get('modelId'), /^胰岛素笔\/.+\.glb$/i, '服务返回的封面应属于该文件夹内的模型');
+  } else {
+    assert.match(cover.pathname, /\.cover\.webp$/, '文件夹缩略图应使用模型封面');
+  }
   assert.equal(await folder.locator('.folder-preview-label').textContent(), '文件夹', '封面上应明确标识文件夹');
   await folder.dispatchEvent('contextmenu', { clientX: 240, clientY: 320 });
   assert.equal(await page.locator('#generateThumbnail').textContent(), '递归生成此文件夹封面');

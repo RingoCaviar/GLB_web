@@ -2,6 +2,7 @@ import { applyMaximumTextureQuality, resetTextureQuality } from './render-qualit
 import { applyLighting, applyMaterial, DEFAULT_LIGHTING } from './render-studio.js';
 import { renderFixedSizeImage } from './fixed-size-render.js';
 import { prepareThumbnailAppearance } from './thumbnail-appearance.js';
+import { ModelRotation } from './model-rotation.js';
 import {
   renderThumbnailWithFraming,
   resolveThumbnailCameraFraming,
@@ -53,7 +54,7 @@ export async function createModelThumbnail(
   modelUrl,
   appearance = null,
   sharedCameraFraming = null,
-  { chooseVariant } = {},
+  { chooseVariant, rotation } = {},
 ) {
   const ratio = window.devicePixelRatio || 1;
   const cameraFraming = resolveThumbnailCameraFraming(sharedCameraFraming);
@@ -79,6 +80,7 @@ export async function createModelThumbnail(
     document.body.append(viewer);
     viewer.src = modelUrl;
     await loaded;
+    new ModelRotation(viewer).set(rotation);
     await prepareThumbnailAppearance(viewer, chooseVariant, {
       applySavedAppearance: () => {
         const originalNormalScales = new WeakMap();

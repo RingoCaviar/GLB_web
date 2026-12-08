@@ -34,6 +34,7 @@
 | `src/model-thumbnail-batch.js` | 决定文件夹递归范围并串行编排批量封面生成 | 单项失败继续，停止只阻止尚未开始的模型 |
 | `src/fixed-size-render.js` | 统一固定尺寸出图的临时状态、稳定等待、截图、尺寸验证与失败恢复 | PNG 导出和自动缩略图必须通过此 module，格式合成仍留在各自 adapter |
 | `src/camera-constraints.js` | 轨道方向、包围盒表面半径和 FOV 可达性纯计算 | 不依赖 DOM/WebGL，可由盲测直接导入 |
+| `src/model-rotation.js` | 模型绕自身中心的 90° 旋转及朝向记忆 | 相机和灯光固定，预览和模型封面复用同一套变换 |
 | `src/camera-zoom.js` | 滚轮归一化、距离缩放和双指间距纯计算 | 不依赖 DOM/WebGL，可由盲测直接导入 |
 | `src/shared-camera-framing.js` | 读写跨模型、跨刷新的共享相机角度、FOV 与垂直镜头偏移 | 距离始终由当前模型自动取景 |
 | `src/camera-framing-application.js` | 统一应用共享相机取景 | 相机更新后的投影钩子是移轴重施的唯一高层 seam |

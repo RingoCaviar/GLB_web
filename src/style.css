@@ -121,9 +121,39 @@ model-viewer { display: block; width: 100%; height: 100%; min-width: 0; min-heig
 .exporting .frame-outline, .exporting .frame-label, .exporting .gesture-tip { display: none; }
 .gesture-tip { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 7px 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 999px; color: rgba(255,255,255,.72); background: rgba(15,18,22,.72); backdrop-filter: blur(12px); font-size: 11px; white-space: nowrap; pointer-events: none; }
 .viewer-shell[data-mode="model"] .sequence-gesture-tip,
-.workspace:is(.library-open, [data-preview-mode="sequence"]) .model-gesture-tip,
+.workspace:is(.library-open, [data-preview-mode="sequence"]) .model-stage-tools,
 .touch-gesture-copy { display: none; }
-.model-gesture-tip { margin: 6px 0 0; color: #a7b6ae; font-size: 12px; line-height: 1.4; text-align: center; }
+.model-stage-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: 10px; }
+.model-rotation {
+  --rotation-surface: #161c20;
+  --rotation-edge: #35403c;
+  --rotation-ink: #e1eae5;
+  --rotation-secondary: #a7b6ae;
+  --rotation-hover: #244031;
+  display: flex; align-items: center; gap: 10px; color: var(--rotation-ink); white-space: nowrap;
+}
+body[data-theme="light"] .model-rotation {
+  --rotation-surface: #f9fcfa; --rotation-edge: #bdccc2; --rotation-ink: #25392e;
+  --rotation-secondary: #4e6557; --rotation-hover: #d9ebdf;
+}
+#rotationLabel { font-size: 12px; font-weight: 650; }
+.rotation-axes { display: flex; align-items: stretch; border: 1px solid var(--rotation-edge); border-radius: 8px; background: var(--rotation-surface); }
+.model-rotation button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px;
+  padding: 0 9px; border: 0; background: transparent; color: var(--rotation-secondary); cursor: pointer; font-size: 11px;
+}
+.rotation-axes button + button { border-inline-start: 1px solid var(--rotation-edge); }
+.rotation-axes button:first-child { border-radius: 7px 0 0 7px; }
+.rotation-axes button:last-child { border-radius: 0 7px 7px 0; }
+.rotation-axes b { color: var(--rotation-ink); font-size: 13px; }
+.rotation-axes span { font-size: 12px; font-variant-numeric: tabular-nums; }
+.model-rotation button:enabled:is(:hover, :active) { background: var(--rotation-hover); color: var(--rotation-ink); }
+.model-rotation button:focus-visible { position: relative; z-index: 1; }
+.model-rotation button:disabled { opacity: .45; cursor: default; }
+#resetModelRotation { padding: 0 5px; border-radius: 6px; font-size: 12px; }
+#resetModelRotation svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rotation-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.model-gesture-tip { margin: 0; color: #a7b6ae; font-size: 12px; line-height: 1.4; text-align: center; }
 body[data-theme="light"] .model-gesture-tip { color: #52685b; }
 .camera-reset-actions { display: flex; gap: 8px; }
 .viewer-error { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; color: #4b1717; background: #f3dddd; text-align: center; }
@@ -740,13 +770,36 @@ body[data-theme="light"] .model-panel .secondary-button:hover:not(:disabled) { b
   .touch-gesture-copy { display: inline; }
 }
 
+@media (max-width: 680px) {
+  .model-stage-tools { justify-content: center; gap: 2px 12px; margin-top: 4px; }
+  .model-rotation { gap: 7px; }
+}
+
 @media (any-pointer: coarse) {
+  .model-rotation button { min-height: 44px; min-width: 44px; }
   .settings-category-navigation { padding-block: 2px; }
   .model-panel .parameter-reset { width: 44px; height: 44px; flex-basis: 44px; }
   .model-panel .switch-control { width: 44px; height: 44px; flex-basis: 44px; }
   .model-panel :is(.model-panel-scroll .secondary-button, .select-row select, .environment-picker-toggle, .studio-range input[type="range"]) { min-height: 44px; }
   .model-panel :is(.control-label, .studio-range-heading, .export-dimension) input[type="number"] { min-height: 44px; }
   .model-panel .range { height: 44px; }
+}
+
+@media (max-width: 380px) and (max-height: 700px) and (orientation: portrait) {
+  .workspace[data-preview-mode="model"]:not(.library-open) > .stage {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "header header" "message message" "viewer rotation" "hint hint"; column-gap: 8px;
+  }
+  .stage-header { grid-area: header; }
+  .stage-message { grid-area: message; }
+  .viewer-shell { grid-area: viewer; }
+  .model-stage-tools { display: contents; }
+  .model-gesture-tip { grid-area: hint; margin-top: 4px; }
+  .model-rotation { grid-area: rotation; align-self: center; display: grid; grid-template-columns: repeat(2, 49px); gap: 3px; }
+  #rotationLabel { grid-column: 1 / -1; margin-bottom: 2px; }
+  .rotation-axes { display: contents; }
+  .model-rotation .rotation-axes button { padding: 0 3px; gap: 2px; border: 1px solid var(--rotation-edge); border-radius: 6px; background-color: var(--rotation-surface); }
+  .model-rotation .rotation-axes button:enabled:is(:hover, :active) { background-color: var(--rotation-hover); }
 }
 
 @media (prefers-reduced-motion: reduce) {
