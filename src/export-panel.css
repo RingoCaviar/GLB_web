@@ -82,11 +82,11 @@ body[data-theme="light"] .export-section {
 .model-panel .export-heading:focus-visible { outline-offset: -2px; }
 
 .export-background-controls {
-  display: flex;
-  flex-wrap: wrap;
+  container: export-background / inline-size;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
+  gap: 12px;
   margin-bottom: 0;
 }
 
@@ -98,6 +98,10 @@ body[data-theme="light"] .export-section {
   border: 0;
 }
 
+.export-background-controls > :not(:first-child) { justify-self: end; }
+@container export-background (max-width: 21rem) {
+  .export-background-controls .color-control code { display: none; }
+}
 .export-background-controls .color-control { gap: 5px; }
 
 .export-dimension {

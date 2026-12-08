@@ -201,6 +201,64 @@
 }
 @keyframes reveal-panel-options { from { opacity: .45; } to { opacity: 1; } }
 
+/* Keep feedback on the control surface so the pointer target stays in place. */
+.panel {
+  --control-ring: color-mix(in srgb, var(--panel-accent) 55%, transparent);
+  --control-press: inset 0 0 0 2px var(--control-ring);
+}
+.panel :is(select, input[type="color"], input[type="search"], .parameter-preset-form input):enabled:focus-visible,
+.panel :is(.export-dimension, .material-color-control) > span:focus-within,
+.panel :is(.color-control, .sequence-gradient-position):focus-within {
+  box-shadow: 0 0 0 2px var(--control-ring);
+}
+.panel .switch-control:has(input:enabled:active) i { box-shadow: 0 0 0 3px var(--control-ring); }
+
+@media (hover: hover) {
+  .panel :is(button:enabled, summary, select:enabled, input[type="color"]:enabled):hover {
+    box-shadow: inset 0 0 0 1px var(--control-ring);
+  }
+  .panel .switch-control:has(input:enabled:hover) i { box-shadow: 0 0 0 2px var(--control-ring); }
+}
+
+.panel :is(button:enabled, summary):active { box-shadow: var(--control-press); }
+
+.model-panel:has(.parameter-presets:popover-open) .parameter-preset-chevron::before {
+  transform: translateY(2px) rotate(225deg);
+}
+#renderStudio :is(.appearance-variant-toggle[aria-expanded="true"] > i,
+  .environment-picker:has(dialog[open]) .environment-current > i) { transform: rotate(225deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel :is(button, summary, select, input[type="color"], input[type="search"], .parameter-preset-form input,
+    .color-control, .sequence-gradient-position, .export-dimension > span, .material-color-control > span,
+    .environment-current, select option) {
+    transition: background-color var(--panel-motion-fast), color var(--panel-motion-fast),
+      border-color var(--panel-motion-fast), box-shadow var(--panel-motion-fast), opacity var(--panel-motion-fast);
+  }
+  .panel :is(button:enabled, summary):active { transition-duration: 40ms; }
+  .panel .switch-control i { transition: background-color var(--panel-motion-fast), box-shadow var(--panel-motion-fast); }
+  .panel .switch-control i::after {
+    transition: transform var(--panel-motion-enter) var(--panel-ease), scale 100ms, background-color var(--panel-motion-fast);
+  }
+  .panel .switch-control input:checked + i::after { left: 3px; transform: translateX(16px); }
+  .panel .switch-control:has(input:enabled:active) i::after { scale: 1.14 .90; }
+  .panel .parameter-preset-chevron::before,
+  #renderStudio :is(.environment-current, .appearance-variant-toggle) > i {
+    transition: transform var(--panel-motion-fast) var(--panel-ease);
+  }
+  .panel :is(.environment-dialog[open], .appearance-variant-popover:not([hidden])) {
+    animation: panel-disclose var(--panel-motion-enter) var(--panel-ease);
+  }
+  .panel select:open::picker(select) { animation: reveal-panel-options var(--panel-motion-enter) var(--panel-ease); }
+  .panel .export-advanced[open]::details-content { animation: reveal-panel-options var(--panel-motion-enter) var(--panel-ease); }
+  .panel :is(.export-custom-dimensions, .export-background-controls > :is(.switch-row, .color-row), .studio-confirmation,
+    .ssao-tuning, #sequenceSolidSettings, .sequence-gradient-settings):not([hidden]) {
+    animation: reveal-panel-options var(--panel-motion-enter) var(--panel-ease);
+  }
+  .panel [data-gradient-stop]::before { transition: background-color var(--panel-motion-fast), scale var(--panel-motion-fast); }
+  .panel [data-gradient-stop]:is(:active, :focus-visible)::before { scale: 1.15; }
+}
+
 @media (any-pointer: coarse) {
   .model-panel input[type="range"] { min-height: 44px; }
   #renderStudio :is(.collapsible-parameter-group, .advanced-material, .texture-channels) > summary { min-height: 44px; }

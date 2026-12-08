@@ -332,7 +332,7 @@ document.querySelector('#app').innerHTML = `
           <div class="export-background-controls">
             <div class="switch-row">
               <strong><label for="transparentToggle">透明背景</label></strong>
-              <label class="switch-control"><input id="transparentToggle" type="checkbox" role="switch" aria-label="透明背景"><i></i></label>
+              <label class="switch-control"><input id="transparentToggle" type="checkbox" role="switch" aria-label="透明背景" aria-describedby="exportBackgroundHelp"><i></i></label>
             </div>
             <div class="switch-row" hidden>
               <strong><label for="preserveShadowToggle">保留地面阴影</label></strong>
@@ -343,7 +343,7 @@ document.querySelector('#app').innerHTML = `
               <span class="color-control"><input id="backgroundColor" type="color" value="#e8eaed"><code id="colorValue">#E8EAED</code><button class="parameter-reset" id="resetBackground" type="button" aria-label="重置背景颜色" title="重置背景颜色">${parameterResetIcon}</button></span>
             </div>
           </div>
-          <p class="export-help export-background-help" id="exportBackgroundHelp" hidden>关闭透明背景可设置 PNG 的实色背景。</p>
+          <p id="exportBackgroundHelp" hidden>关闭透明背景可设置 PNG 的实色背景。</p>
           <details class="export-advanced" id="exportAdvanced">
             <summary><span>质量与设备信息</span><span id="exportQualitySummary"></span></summary>
             <label class="select-row" for="exportQuality">
@@ -496,6 +496,19 @@ const presets = bindParameterPresetPanel({
   onSaved: (name) => showMessage(`已保存「${name}」。`, 'success'),
 });
 const modelPanel = document.querySelector('#modelPanel');
+const reducedPanelMotion = matchMedia('(prefers-reduced-motion: reduce)');
+modelPanel.closest('.panel').addEventListener('change', ({ target }) => {
+  if (reducedPanelMotion.matches || !target.matches('select, input[type="color"], input[type="number"]')) return;
+  const field = target.closest('.color-control, .export-dimension > span, .material-color-control > span, .control-label > span, .studio-range-heading > span, .sequence-gradient-position') ?? target;
+  for (const animation of field.getAnimations()) {
+    if (animation.id === 'panel-value-change') animation.cancel();
+  }
+  field.animate([
+    { boxShadow: 'inset 0 0 0 2px var(--panel-accent)' },
+    { boxShadow: 'inset 0 0 0 2px transparent' },
+  ], { id: 'panel-value-change', duration: 220, easing: 'ease-out', composite: 'add' });
+});
+
 const modelPanelScroll = modelPanel.querySelector('.model-panel-scroll');
 const exportSettings = modelPanel.querySelector('#exportSettings');
 const compactSettingsLayout = matchMedia('(max-width: 980px), (max-height: 620px)');
@@ -1751,7 +1764,6 @@ function updateBackgroundControls() {
   colorInput.disabled = state.transparent;
   resetBackground.disabled = state.transparent || state.background === DEFAULT_EXPORT_OPTIONS.background;
   document.querySelector('#exportBackgroundRow').hidden = state.transparent;
-  document.querySelector('#exportBackgroundHelp').hidden = !state.transparent;
   shell.classList.toggle('export-transparent', state.transparent);
 }
 

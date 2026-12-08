@@ -178,6 +178,12 @@ try {
   await page.locator('#themeToggle').click();
   await assertExportSectionStyle(page);
   await page.locator('#themeToggle').click();
+  const backgroundSwitch = page.locator('#transparentToggle');
+  const switchPosition = await backgroundSwitch.boundingBox();
+  await backgroundSwitch.check();
+  assert.deepEqual(await backgroundSwitch.boundingBox(), switchPosition, '透明背景切换时开关应留在原位');
+  await backgroundSwitch.uncheck();
+  assert.deepEqual(await backgroundSwitch.boundingBox(), switchPosition);
   for (const selector of ['#resolutionPreset', '#resolutionAspect', '#transparentToggle', '#backgroundColor']) {
     const control = page.locator(selector);
     await assertReachable(control);
