@@ -77,6 +77,8 @@ try {
     await page.locator('#modelStatus.ready').waitFor();
   };
   const turn = (axis) => page.getByRole('button', { name: `绕 ${axis} 轴旋转 90°` }).click();
+  const rotationCategory = page.getByRole('button', { name: '旋转', exact: true });
+  const cameraCategory = page.getByRole('button', { name: '相机', exact: true });
   const reset = page.getByRole('button', { name: '恢复模型原始朝向' });
   const viewer = page.locator('#modelViewer');
   const readScene = () => viewer.evaluate(async (element) => {
@@ -128,7 +130,6 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await showFixtureModels();
   await choose(0);
-  assert.ok(await reset.isDisabled(), '初始朝向应无需复位');
   await page.locator('#phiNumber').fill('90');
   await page.locator('#phiNumber').press('Tab');
   await page.locator('#resolutionPreset').selectOption('custom');
@@ -136,6 +137,8 @@ try {
   await page.locator('#exportHeight').fill('256');
   await page.locator('#exportHeight').press('Tab');
   await page.locator('label[for="transparentToggle"]').click();
+  await rotationCategory.click();
+  assert.ok(await reset.isDisabled(), '初始朝向应无需复位');
   await viewer.evaluate(async (element) => {
     element.cameraTarget = '7.2m 6.9m 7.4m';
     await element.updateComplete;
@@ -179,6 +182,7 @@ try {
   const rotated = await snapshot();
   near(rotated.size, [2, 4, 1]);
   near(rotated.matrix.slice(0, 3), [0, 1, 0]);
+  near(rotated.matrix.slice(4, 7), [-1, 0, 0]); // The top turns left in the Z icon.
   near(rotated.center, start.center);
   near(rotated.camera, start.camera);
   near(rotated.fixtures, start.fixtures);
@@ -188,7 +192,9 @@ try {
   assert.deepEqual(rotated.lighting, start.lighting);
   assert.ok(await pngShape() < 0.73, 'Z 轴旋转后的 PNG 应为纵向');
   await turn('X');
-  near((await snapshot()).size, [2, 1, 4]);
+  const pitched = await snapshot();
+  near(pitched.size, [2, 1, 4]);
+  near(pitched.matrix.slice(8, 11), [0, -1, 0]); // The front turns down in the X icon.
   await turn('Y');
   const mixed = await snapshot();
   near(mixed.size, [4, 1, 2]);
@@ -209,6 +215,7 @@ try {
   await showFixtureModels();
   await choose(0);
   near((await snapshot()).matrix, mixed.matrix);
+  await rotationCategory.click();
   await reset.click();
   near((await snapshot()).matrix, start.matrix);
   assert.ok(await reset.isDisabled());
@@ -259,6 +266,7 @@ try {
   assert.equal(reduced[2], 'false');
   await reset.click();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await cameraCategory.click();
   const radiusInput = page.locator('#radiusNumber');
   const originalRadius = await radiusInput.inputValue();
   await radiusInput.fill('0.8');
@@ -266,16 +274,21 @@ try {
   await viewer.evaluate(async (element) => { await element.updateComplete; element.jumpCameraToGoal(); });
   const closeup = await snapshot();
   near([closeup.camera[2]], [0.8]);
+  await rotationCategory.click();
   await turn('Y');
-  near((await snapshot()).camera, closeup.camera);
+  const yawed = await snapshot();
+  near(yawed.matrix.slice(8, 11), [1, 0, 0]); // The front turns right in the Y icon.
+  near(yawed.camera, closeup.camera);
   const track = await page.locator('#radiusRange').evaluate((range) => [
     parseFloat(range.style.getPropertyValue('--range-progress')),
     (range.valueAsNumber - Number(range.min)) * 100 / (Number(range.max) - Number(range.min)),
   ]);
   near([track[0]], [track[1]]);
   await reset.click();
+  await cameraCategory.click();
   await radiusInput.fill(originalRadius);
   await radiusInput.press('Tab');
+  await rotationCategory.click();
   await turn('Z');
   const presets = page.getByRole('button', { name: '预设', exact: true });
   await presets.click();
@@ -333,6 +346,7 @@ try {
   await page.locator('#openLibrary').dispatchEvent('click');
   await cards.nth(1).dispatchEvent('click');
   await page.locator('#modelStatus.ready').waitFor();
+  await rotationCategory.click();
   await turn('Y');
   const current = await snapshot();
   await page.evaluate(() => window.releaseInterruptedMaterial());

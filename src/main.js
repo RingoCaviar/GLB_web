@@ -115,6 +115,37 @@ let lastSafeRadius = state.radius;
 const settingsCategoryButton = (id, label) => `<button class="settings-category-button" id="settings-toggle-${id}" type="button" data-settings-toggle="${id}" aria-controls="settings-category-${id}" aria-expanded="${id === 'camera'}">${label}</button>`;
 const parameterResetIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.4 7.2A6 6 0 1 1 4 12.9M4.4 7.2V3.8m0 3.4h3.4"/></svg>';
 
+// Front-view diagrams of positive scene-axis turns. The arrow marks the motion on the near side.
+const rotationControls = [
+  {
+    axis: 'X', direction: '从场景正面看，模型前侧向下翻',
+    shaft: '<path d="M2.5 16h4.5m6 0h16.5"/>',
+    arc: 'M16 27.5c3.4 0 6-5.1 6-11.5S19.4 4.5 16 4.5 10 9.6 10 16v6',
+    head: 'M6.5 18.5 10 22l3.5-3.5',
+  },
+  {
+    axis: 'Y', direction: '从场景正面看，模型前侧向右转',
+    shaft: '<path d="M16 2.5V19m0 6v4.5"/>',
+    arc: 'M27.5 16c0-3.4-5.1-6-11.5-6S4.5 12.6 4.5 16s5.1 6 11.5 6h6',
+    head: 'M18.5 18.5 22 22l-3.5 3.5',
+  },
+  {
+    axis: 'Z', direction: '从场景正面看，模型逆时针转动',
+    shaft: '<circle cx="16" cy="16" r="1.5" fill="currentColor"/>',
+    arc: 'M5.8 14.5A10.2 10.2 0 1 0 16 5.8h-3.5',
+    head: 'M16 2.3l-3.5 3.5 3.5 3.5',
+  },
+];
+
+function rotationButton({ axis, direction, shaft, arc, head }) {
+  const label = `绕 ${axis} 轴旋转 90°`;
+  return `<button type="button" data-rotation-axis="${axis}" aria-label="${label}" aria-description="${direction}" title="${label}（${direction}）" disabled>
+    <svg class="rotation-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <g class="rotation-shaft">${shaft}</g><path d="${arc}"/><path d="${head}"/>
+    </svg><span>${axis} 轴</span>
+  </button>`;
+}
+
 document.querySelector('#app').innerHTML = `
   <main class="workspace" data-preview-mode="model">
     <section class="stage" aria-label="预览与资源库">
@@ -206,26 +237,17 @@ document.querySelector('#app').innerHTML = `
           </div>
         </section>
       </div>
-      <div class="model-stage-tools">
-        <div class="model-rotation" role="group" aria-labelledby="rotationLabel" aria-busy="false">
-          <span id="rotationLabel">模型旋转</span>
-          <div class="rotation-axes">
-            ${['X', 'Y', 'Z'].map((axis) => `<button type="button" data-rotation-axis="${axis}" aria-label="绕 ${axis} 轴旋转 90°" title="绕 ${axis} 轴旋转 90°" disabled><b>${axis}</b><span>+90°</span></button>`).join('')}
-          </div>
-          <button type="button" id="resetModelRotation" aria-label="恢复模型原始朝向" title="恢复模型原始朝向" disabled>${parameterResetIcon}复位</button>
-          <span class="rotation-status" role="status"></span>
-        </div>
-        <p class="model-gesture-tip" id="gestureTip">
-          <span class="mouse-gesture-copy">左键拖动旋转视角 · 滚轮缩放 · 右键拖动平移</span>
-          <span class="touch-gesture-copy">单指拖动旋转视角 · 双指捏合缩放</span>
-        </p>
-      </div>
+      <p class="model-gesture-tip" id="gestureTip">
+        <span class="mouse-gesture-copy">左键拖动旋转视角 · 滚轮缩放 · 右键拖动平移</span>
+        <span class="touch-gesture-copy">单指拖动旋转视角 · 双指捏合缩放</span>
+      </p>
     </section>
 
     <aside class="panel" aria-label="预览与图片设置">
       <div class="model-panel" id="modelPanel">
         <nav class="settings-category-navigation" aria-label="模型参数">
           ${settingsCategoryButton('camera', '相机')}
+          ${settingsCategoryButton('rotation', '旋转')}
           ${settingsCategoryButton('post', '后处理')}
           ${settingsCategoryButton('lighting', '灯光')}
           ${settingsCategoryButton('material', '材质')}
@@ -255,6 +277,18 @@ document.querySelector('#app').innerHTML = `
                     <button class="secondary-button" id="undoCameraReset" type="button" hidden>撤销重置</button>
                   </div>
                   <p class="message camera-message" id="cameraMessage" role="status"></p>
+                </div>
+              </div>
+            </section>
+            <section class="settings-category-panel" id="settings-category-rotation" data-settings-category-panel="rotation" aria-labelledby="settings-toggle-rotation" hidden inert>
+              <div class="settings-category-panel-inner">
+                <div class="model-rotation" role="group" aria-labelledby="rotationLabel" aria-busy="false">
+                  <div class="rotation-heading"><h3 id="rotationLabel">模型旋转</h3><span>正面示意 · 每次 +90°</span></div>
+                  <div class="rotation-actions">
+                    <div class="rotation-axes">${rotationControls.map(rotationButton).join('')}</div>
+                    <button type="button" class="rotation-reset" id="resetModelRotation" aria-label="恢复模型原始朝向" title="恢复模型原始朝向" disabled>${parameterResetIcon}复位</button>
+                  </div>
+                  <span class="rotation-status" role="status"></span>
                 </div>
               </div>
             </section>

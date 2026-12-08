@@ -27,7 +27,7 @@ const server = await createServer({
 });
 await server.listen();
 
-const categoryIds = ['camera', 'post', 'lighting', 'material'];
+const categoryIds = ['camera', 'rotation', 'post', 'lighting', 'material'];
 const baseUrl = server.resolvedUrls.local[0];
 
 async function loadModel(page) {
@@ -39,7 +39,7 @@ async function loadModel(page) {
   return modelId;
 }
 
-async function assertReachable(locator, { minimumHeight = 0 } = {}) {
+async function assertReachable(locator, { minimumHeight = 0, minimumWidth = 0 } = {}) {
   assert.equal(await locator.isVisible(), true, String(locator) + ' 应可见');
   const box = await locator.evaluate((element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
@@ -49,6 +49,7 @@ async function assertReachable(locator, { minimumHeight = 0 } = {}) {
   });
   assert.ok(box.insideViewport && box.reachesCenter, String(locator) + ' 应完整可见且不被遮挡 ' + JSON.stringify(box));
   assert.ok(box.height >= minimumHeight, String(locator) + ' 触控高度应至少为 ' + minimumHeight + ' px');
+  assert.ok(box.width >= minimumWidth, String(locator) + ' 触控宽度应至少为 ' + minimumWidth + ' px');
 }
 
 async function assertExportAction(page) {
@@ -61,7 +62,8 @@ async function assertExportAction(page) {
 }
 
 async function assertCategoryNavigation(page) {
-  for (const id of categoryIds) await assertReachable(page.locator('#settings-toggle-' + id), { minimumHeight: 44 });
+  for (const id of categoryIds) await assertReachable(page.locator('#settings-toggle-' + id), { minimumHeight: 44, minimumWidth: 44 });
+  await assertReachable(page.locator('#parameterPresetToggle'), { minimumHeight: 44, minimumWidth: 44 });
 }
 
 async function readPinnedExportLayout(page) {
@@ -107,6 +109,7 @@ try {
 
   const modelId = await loadModel(page);
   const camera = page.locator('#settings-toggle-camera');
+  const rotation = page.locator('#settings-toggle-rotation');
   const post = page.locator('#settings-toggle-post');
   const lighting = page.locator('#settings-toggle-lighting');
   const material = page.locator('#settings-toggle-material');
@@ -129,7 +132,7 @@ try {
   assert.ok(highContrastMarker, '系统强制颜色下应保留可见的分类指示线');
   await page.emulateMedia({ forcedColors: 'none' });
   const desktopPinnedLayout = await readPinnedExportLayout(page);
-  for (const tab of [post, lighting, material, camera]) {
+  for (const tab of [rotation, post, lighting, material, camera]) {
     await tab.click();
     if (tab === post) {
       for (const slider of await page.locator('.ssao-tuning input').all()) {
@@ -148,6 +151,25 @@ try {
       return Math.abs(indicator.left - active.left) < 1 && Math.abs(indicator.right - active.right) < 1;
     }, null, { timeout: 3000 });
   }
+  await rotation.press('Enter');
+  const axisButtons = page.locator('#modelPanel [data-rotation-axis]');
+  assert.equal(await axisButtons.count(), 3);
+  assert.equal(await page.locator('.stage [data-rotation-axis], .stage #resetModelRotation').count(), 0);
+  assert.equal(await axisButtons.first().evaluate((button) => button === document.activeElement), true);
+  // In the front-view diagrams the near side turns down (X), right (Y), or left at the top (Z).
+  for (const [index, [dx, dy]] of [[0, 1], [1, 0], [-1, 0]].entries()) {
+    const direction = await axisButtons.nth(index).evaluate((button) => {
+      const [arc, head] = button.querySelectorAll('svg > path');
+      const tip = arc.getPointAtLength(arc.getTotalLength());
+      const before = arc.getPointAtLength(arc.getTotalLength() - 1);
+      const vertex = head.getPointAtLength(head.getTotalLength() / 2);
+      return { x: tip.x - before.x, y: tip.y - before.y, gap: Math.hypot(vertex.x - tip.x, vertex.y - tip.y) };
+    });
+    assert.ok(dx * direction.x + dy * direction.y > 0.8 && direction.gap < 0.1, '箭头应沿旋转弧线在正确方向收尾');
+  }
+  await page.keyboard.press('Escape');
+  assert.equal(await rotation.evaluate((button) => button === document.activeElement), true);
+  await camera.click();
   const desktopPreset = page.locator('#resolutionPreset');
   const desktopPresetBefore = await desktopPreset.boundingBox();
   await panelScroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
@@ -316,6 +338,12 @@ try {
     assert.ok(tipBox && previewBefore && tipBox.y >= previewBefore.y + previewBefore.height - 1,
       '触屏操作提示应在画布之外');
 
+    await mobile.locator('#settings-toggle-rotation').tap();
+    for (const action of await mobile.locator('#modelPanel .model-rotation button').all()) {
+      await assertReachable(action, { minimumHeight: 44, minimumWidth: 44 });
+    }
+    assert.deepEqual(await preview.boundingBox(), previewBefore, '切换模型旋转控件应保持预览尺寸');
+    await mobileCamera.tap();
     await mobileScroll.evaluate((element) => { element.scrollTop = 550; });
     assert.ok(await mobileScroll.evaluate((element) => element.scrollTop > 0));
     assert.deepEqual(await preview.boundingBox(), previewBefore, '窄屏滚动参数时预览应留在同一位置');
@@ -349,6 +377,7 @@ try {
     }
 
     if (viewport.width === 320) {
+      assert.ok(previewBefore.width >= viewport.width - 32, '窄屏应把原先旋转工具占用的横向空间还给预览');
       await mobile.locator('#exportHeading').tap();
       const mobilePreset = mobile.locator('#resolutionPreset');
       const mobilePresetBefore = await mobilePreset.boundingBox();
