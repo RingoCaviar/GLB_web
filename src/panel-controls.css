@@ -170,6 +170,37 @@
 #renderStudio details > summary :is(small, #materialTextureCount) { margin-inline-start: auto; font-weight: 400; }
 #renderStudio details > summary:has(small, #materialTextureCount)::after { margin-inline-start: 0; }
 
+/* Connect the active slider to its readout without delaying the value change. */
+.model-panel :is(.control-row, .studio-range):has(input:is(:active, :focus-visible))
+  :is(.control-label, .studio-range-heading) > span {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--panel-accent) 55%, transparent);
+}
+.model-panel input[type="range"]:is(:active, :focus-visible) { --slider-thumb: var(--panel-accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .model-panel :is(.control-label, .studio-range-heading) > span {
+    transition: box-shadow var(--panel-motion-fast) var(--panel-ease), border-color var(--panel-motion-fast);
+  }
+  .model-panel input[type="range"]::-webkit-slider-thumb {
+    transition: scale var(--panel-motion-fast) var(--panel-ease);
+    scale: var(--thumb-scale, 1);
+  }
+  .model-panel input[type="range"]::-moz-range-thumb {
+    transition: scale var(--panel-motion-fast) var(--panel-ease);
+    scale: var(--thumb-scale, 1);
+  }
+  .model-panel input[type="range"]:enabled:is(:active, :focus-visible) { --thumb-scale: 1.25; }
+
+  .model-panel button svg { transition: scale 100ms ease-out; }
+  .model-panel button:enabled:active svg { scale: .85; }
+  .model-panel :is(.secondary-button, .primary-button):enabled:active { box-shadow: inset 0 0 0 2px currentColor; }
+
+  #renderStudio :is(.collapsible-parameter-group, .advanced-material, .texture-channels)[open]::details-content {
+    animation: reveal-panel-options var(--panel-motion-enter) var(--panel-ease);
+  }
+}
+@keyframes reveal-panel-options { from { opacity: .45; } to { opacity: 1; } }
+
 @media (any-pointer: coarse) {
   .model-panel input[type="range"] { min-height: 44px; }
   #renderStudio :is(.collapsible-parameter-group, .advanced-material, .texture-channels) > summary { min-height: 44px; }
