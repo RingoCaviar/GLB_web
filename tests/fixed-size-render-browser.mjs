@@ -64,6 +64,16 @@ try {
   assert.equal(await transparent.isChecked(), true);
   assert.match(await frameLabel.textContent(), /透明背景/, '取景框应标明透明出图');
   assert.equal(await backgroundColor.isDisabled(), true, '透明出图时实色背景控件应禁用');
+  // 只采样预览背景，避免模型轮廓或 HDRI 遮挡棋盘格。
+  const preview = await page.locator('#viewerFrame').screenshot({ style: 'canvas { visibility: hidden; }' });
+  const pixels = await sharp(preview).extract({ left: 24, top: 24, width: 32, height: 1 }).removeAlpha().raw().toBuffer();
+  const shades = new Set();
+  for (let i = 0; i < pixels.length; i += 3) {
+    const [r, g, b] = pixels.subarray(i, i + 3);
+    assert.ok(r === g && g === b, `透明预览棋盘格应为中性灰，实际为 RGB(${r}, ${g}, ${b})`);
+    shades.add(r);
+  }
+  assert.ok(shades.size >= 2, '透明预览应能区分深浅两种方格');
   await transparentLabel.click();
   assert.equal(await transparent.isChecked(), false);
   assert.equal(await backgroundColor.isEnabled(), true);

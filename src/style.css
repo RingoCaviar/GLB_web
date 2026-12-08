@@ -116,7 +116,7 @@ model-viewer { display: block; width: 100%; height: 100%; min-width: 0; min-heig
 .viewer-shell[data-mode="sequence"] .gesture-tip { bottom: 68px; }
 .frame-outline { position: absolute; inset: 0; z-index: 4; border: 1px solid rgba(185,242,210,.9); box-shadow: inset 0 0 0 1px rgba(4,12,8,.55), 0 0 20px rgba(76,201,130,.16); pointer-events: none; }
 .frame-label { position: absolute; top: 10px; left: 50%; z-index: 5; width: max-content; max-width: calc(100% - 24px); padding: 5px 8px; transform: translateX(-50%); border: 1px solid rgba(146,211,174,.28); border-radius: 6px; color: #d5f5e2; background: rgba(8,14,11,.87); font-size: 12px; line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
-.viewer-shell[data-mode="model"].export-transparent .viewer-frame { background: repeating-conic-gradient(#e4e9e6 0% 25%, #c9d3cd 0% 50%) 50% / 16px 16px; }
+.viewer-shell[data-mode="model"].export-transparent .viewer-frame { background: repeating-conic-gradient(#e8e8e8 0% 25%, #d0d0d0 0% 50%) 50% / 16px 16px; }
 .viewer-shell[data-mode="model"].export-transparent model-viewer { background-color: transparent; }
 .exporting .frame-outline, .exporting .frame-label, .exporting .gesture-tip { display: none; }
 .gesture-tip { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 7px 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 999px; color: rgba(255,255,255,.72); background: rgba(15,18,22,.72); backdrop-filter: blur(12px); font-size: 11px; white-space: nowrap; pointer-events: none; }
