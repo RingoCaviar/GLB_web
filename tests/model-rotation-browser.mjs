@@ -54,7 +54,7 @@ await server.listen();
 let browser;
 try {
   browser = await chromium.launch({ executablePath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 1200, height: 840 } });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 840 }, reducedMotion: 'no-preference' });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const catalog = ['A', 'B'].map((name) => ({
@@ -79,7 +79,7 @@ try {
   const turn = (axis) => page.getByRole('button', { name: `绕 ${axis} 轴旋转 90°` }).click();
   const reset = page.getByRole('button', { name: '恢复模型原始朝向' });
   const viewer = page.locator('#modelViewer');
-  const snapshot = () => viewer.evaluate(async (element) => {
+  const readScene = () => viewer.evaluate(async (element) => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const scene = element[Object.getOwnPropertySymbols(element).find((key) => key.description === 'scene')];
     const xyz = ({ x, y, z }) => [x, y, z];
@@ -99,6 +99,10 @@ try {
         ...scene.environmentRotation.toArray(), ...scene.backgroundRotation.toArray()],
     };
   });
+  const snapshot = async () => {
+    await page.waitForFunction(() => document.querySelector('.model-rotation').getAttribute('aria-busy') !== 'true');
+    return readScene();
+  };
   function near(actual, expected) {
     assert.equal(actual.length, expected.length);
     actual.forEach((value, index) => assert.ok(Math.abs(value - expected[index]) < 1e-6, `${actual} ≈ ${expected}`));
@@ -116,8 +120,8 @@ try {
     assert.ok(right > left && bottom > top, '输出应包含模型轮廓');
     return (right - left) / (bottom - top);
   };
-  const pngShape = async () => {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#exportButton').click()]);
+  const pngShape = async (trigger = () => page.locator('#exportButton').click()) => {
+    const [download] = await Promise.all([page.waitForEvent('download'), trigger()]);
     return silhouetteAspect(await download.path(), (pixels, index) => pixels[index + 3] >= 128);
   };
 
@@ -145,7 +149,33 @@ try {
   assert.equal(start.bakedShadows.length, 1);
   assert.equal(start.bakedShadows[0].visible, false);
   assert.ok(await pngShape() > 1.4, '初始 PNG 的模型应为横向');
-  await turn('Z');
+  const arc = await viewer.evaluate(async (element) => {
+    const scene = element[Object.getOwnPropertySymbols(element).find((key) => key.description === 'scene')];
+    const angles = [];
+    const group = document.querySelector('.model-rotation');
+    scene.model.updateWorldMatrix(true, true);
+    const fixed = [scene.getCamera(), ...scene.bakedShadows];
+    scene.model.traverse((node) => { if (node.isLight || node.isCamera || node.parent?.target === node) fixed.push(node); });
+    const fixedMatrices = fixed.map((node) => node.matrixWorld.clone());
+    const center = scene.boundingBox.getCenter(scene.model.position.clone());
+    const pivot = center.clone().applyMatrix4(scene.model.matrix.clone().invert());
+    let drift = 0;
+    group.querySelector('[data-rotation-axis="Z"]').click();
+    do {
+      await new Promise(requestAnimationFrame);
+      scene.model.updateWorldMatrix(true, true);
+      drift = Math.max(drift, pivot.clone().applyMatrix4(scene.model.matrix).distanceTo(center));
+      fixed.forEach((node, i) => node.matrixWorld.elements.forEach((value, j) => {
+        drift = Math.max(drift, Math.abs(value - fixedMatrices[i].elements[j]));
+      }));
+      const { z, w } = scene.model.quaternion;
+      angles.push(2 * Math.atan2(z, w) * 180 / Math.PI);
+    } while (group.getAttribute('aria-busy') === 'true' && angles.length < 180);
+    return { angles, drift };
+  });
+  assert.ok(arc.angles.filter((angle) => angle > 1 && angle < 89).length >= 2, '应能看到沿正 Z 轴转动的中间帧');
+  assert.ok(arc.angles.every((angle, index) => !index || angle >= arc.angles[index - 1] - 1e-6), '转动应沿同一方向到达终点');
+  assert.ok(arc.drift < 1e-6, '每一帧都应固定模型中心、相机、灯光与烘焙地影');
   const rotated = await snapshot();
   near(rotated.size, [2, 4, 1]);
   near(rotated.matrix.slice(0, 3), [0, 1, 0]);
@@ -182,6 +212,53 @@ try {
   await reset.click();
   near((await snapshot()).matrix, start.matrix);
   assert.ok(await reset.isDisabled());
+  const order = await page.evaluate(async () => {
+    const group = document.querySelector('.model-rotation');
+    for (const axis of ['Z', 'X', 'Y']) group.querySelector(`[data-rotation-axis="${axis}"]`).click();
+    const active = new Set();
+    const deadline = performance.now() + 5000;
+    while (group.getAttribute('aria-busy') === 'true') {
+      if (performance.now() > deadline) throw new Error('排队的旋转未能结束');
+      active.add(group.querySelector('.turning').dataset.rotationAxis);
+      await new Promise(requestAnimationFrame);
+    }
+    return [...active];
+  });
+  assert.deepEqual(order, ['Z', 'X', 'Y']);
+  near((await snapshot()).matrix, mixed.matrix);
+  await reset.click();
+  near((await snapshot()).matrix, start.matrix);
+  const interrupted = await viewer.evaluate(async (element) => {
+    const scene = element[Object.getOwnPropertySymbols(element).find((key) => key.description === 'scene')];
+    document.querySelector('[data-rotation-axis="Z"]').click();
+    document.querySelector('[data-rotation-axis="X"]').click();
+    const deadline = performance.now() + 3000;
+    while (scene.model.quaternion.z < 0.15) {
+      if (performance.now() > deadline) throw new Error('未观察到 Z 轴转动');
+      await new Promise(requestAnimationFrame);
+    }
+    const before = scene.model.quaternion.clone();
+    document.querySelector('#resetModelRotation').click();
+    return { deviation: before.angleTo(scene.model.quaternion), active: document.querySelector('#resetModelRotation').classList.contains('turning') };
+  });
+  assert.ok(interrupted.deviation < 1e-6 && interrupted.active, '中途复位应从当前可见的姿态开始');
+  near((await snapshot()).matrix, start.matrix);
+  assert.ok(await pngShape(() => page.evaluate(() => {
+    document.querySelector('[data-rotation-axis="Z"]').click();
+    document.querySelector('#exportButton').click();
+  })) < 0.73, '旋转中导出应采用最后请求的完整 90° 姿态');
+  near((await snapshot()).matrix, rotated.matrix);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const reduced = await viewer.evaluate((element) => {
+    document.querySelector('#resetModelRotation').click();
+    const original = element.getDimensions().x;
+    document.querySelector('[data-rotation-axis="Z"]').click();
+    return [original, element.getDimensions().x, document.querySelector('.model-rotation').getAttribute('aria-busy')];
+  });
+  near(reduced.slice(0, 2), [4, 2]);
+  assert.equal(reduced[2], 'false');
+  await reset.click();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const radiusInput = page.locator('#radiusNumber');
   const originalRadius = await radiusInput.inputValue();
   await radiusInput.fill('0.8');
@@ -261,8 +338,18 @@ try {
   await page.evaluate(() => window.releaseInterruptedMaterial());
   near((await snapshot()).matrix, current.matrix);
   assert.equal((await page.locator('#modelStatus.ready').textContent()).trim(), 'B');
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    page.evaluate(() => {
+      document.querySelector('[data-rotation-axis="X"]').click();
+      location.reload();
+    }),
+  ]);
+  await showFixtureModels();
+  await choose(1);
+  near((await snapshot()).size, [1, 4, 2]);
   assert.deepEqual(errors, []);
-  console.log('模型旋转、固定相机与灯光、PNG、预设、封面和按模型记忆通过。');
+  console.log('旋转动画、排队和中断、减少动态效果、固定相机与灯光、PNG、预设、封面和朝向记忆通过。');
 } finally {
   await browser?.close();
   await server.close();

@@ -147,7 +147,8 @@ body[data-theme="light"] .model-rotation {
 .rotation-axes button:last-child { border-radius: 0 7px 7px 0; }
 .rotation-axes b { color: var(--rotation-ink); font-size: 13px; }
 .rotation-axes span { font-size: 12px; font-variant-numeric: tabular-nums; }
-.model-rotation button:enabled:is(:hover, :active) { background: var(--rotation-hover); color: var(--rotation-ink); }
+.model-rotation button:enabled:is(:hover, :active, .turning) { background: var(--rotation-hover); color: var(--rotation-ink); }
+.model-rotation .turning b, #resetModelRotation.turning { color: var(--focus-ring); }
 .model-rotation button:focus-visible { position: relative; z-index: 1; }
 .model-rotation button:disabled { opacity: .45; cursor: default; }
 #resetModelRotation { padding: 0 5px; border-radius: 6px; font-size: 12px; }
@@ -799,7 +800,7 @@ body[data-theme="light"] .model-panel .secondary-button:hover:not(:disabled) { b
   #rotationLabel { grid-column: 1 / -1; margin-bottom: 2px; }
   .rotation-axes { display: contents; }
   .model-rotation .rotation-axes button { padding: 0 3px; gap: 2px; border: 1px solid var(--rotation-edge); border-radius: 6px; background-color: var(--rotation-surface); }
-  .model-rotation .rotation-axes button:enabled:is(:hover, :active) { background-color: var(--rotation-hover); }
+  .model-rotation .rotation-axes button:enabled:is(:hover, :active, .turning) { background-color: var(--rotation-hover); }
 }
 
 @media (prefers-reduced-motion: reduce) {

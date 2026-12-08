@@ -207,7 +207,7 @@ document.querySelector('#app').innerHTML = `
         </section>
       </div>
       <div class="model-stage-tools">
-        <div class="model-rotation" role="group" aria-labelledby="rotationLabel">
+        <div class="model-rotation" role="group" aria-labelledby="rotationLabel" aria-busy="false">
           <span id="rotationLabel">模型旋转</span>
           <div class="rotation-axes">
             ${['X', 'Y', 'Z'].map((axis) => `<button type="button" data-rotation-axis="${axis}" aria-label="绕 ${axis} 轴旋转 90°" title="绕 ${axis} 轴旋转 90°" disabled><b>${axis}</b><span>+90°</span></button>`).join('')}
@@ -468,6 +468,7 @@ let applyingParameterPreset = false;
 const rotationButtons = [...document.querySelectorAll('[data-rotation-axis]')];
 const rotationReset = document.querySelector('#resetModelRotation');
 const rotationStatus = document.querySelector('.rotation-status');
+const rotationGroup = document.querySelector('.model-rotation');
 
 function syncSettingsAvailability() {
   const previewLocked = previewCaptureActive || applyingParameterPreset;
@@ -482,16 +483,19 @@ function syncSettingsAvailability() {
   const modelReady = !previewLocked && state.mode === 'model' && state.loaded && status.classList.contains('ready');
   presets.setAvailable(modelReady);
   for (const button of rotationButtons) button.disabled = !modelReady;
-  rotationReset.disabled = !modelReady || !modelRotation || modelRotation.isOriginal;
+  rotationReset.disabled = !modelReady || !modelRotation || (modelRotation.isOriginal && !modelRotation.isAnimating);
 }
 
-function finishModelRotation() {
-  modelBounds = createBounds(viewer.getBoundingBoxCenter(), viewer.getDimensions());
-  const { theta, phi, radius } = viewer.getCameraOrbit();
-  // Updating model-viewer's native limit jumps the camera to its goal. Only
-  // update the inputs here; the next camera interaction applies the new limit.
-  setRadiusInputMinimum(Math.min(radius, calculateMinimumRadius(theta * 180 / Math.PI, phi * 180 / Math.PI)));
-  saveModelRotation(state.selectedModel.id, modelRotation.turns);
+function onRotationMotionChange(control) {
+  rotationGroup.setAttribute('aria-busy', String(control !== null));
+  for (const button of rotationButtons) button.classList.toggle('turning', button.dataset.rotationAxis === control);
+  rotationReset.classList.toggle('turning', control === 'reset');
+  if (control === null && state.loaded && status.classList.contains('ready')) {
+    modelBounds = createBounds(viewer.getBoundingBoxCenter(), viewer.getDimensions());
+    const { theta, phi, radius } = viewer.getCameraOrbit();
+    // Updating the native orbit limit would also move the camera to its goal.
+    setRadiusInputMinimum(Math.min(radius, calculateMinimumRadius(theta * 180 / Math.PI, phi * 180 / Math.PI)));
+  }
   syncSettingsAvailability();
 }
 
@@ -499,14 +503,17 @@ for (const button of rotationButtons) {
   button.addEventListener('click', () => {
     const axis = button.dataset.rotationAxis;
     modelRotation.turn(axis);
-    finishModelRotation();
+    saveModelRotation(state.selectedModel.id, modelRotation.turns);
     rotationStatus.textContent = `已绕 ${axis} 轴旋转 90°。`;
   });
 }
 rotationReset.addEventListener('click', () => {
-  modelRotation.set();
-  finishModelRotation();
+  modelRotation.reset();
+  saveModelRotation(state.selectedModel.id, modelRotation.turns);
   rotationStatus.textContent = '已恢复模型原始朝向。';
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) modelRotation?.finish();
 });
 
 function setPreviewCaptureActive(active) {
@@ -954,6 +961,7 @@ async function startThumbnailBatch() {
 }
 
 function openModelLibrary() {
+  modelRotation?.finish();
   state.modelLibraryOpen = true;
   syncLibraryLayout();
   library.hidden = false;
@@ -970,6 +978,7 @@ function closeModelLibrary() {
 
 function switchMode(mode) {
   if (!['model', 'sequence'].includes(mode) || state.mode === mode) return;
+  modelRotation?.finish();
   presets.close();
   state.mode = mode;
   state.libraryQuery = '';
@@ -1098,6 +1107,7 @@ async function downloadSequenceFrame() {
 
 async function resetModelRuntime() {
   state.loaded = false;
+  modelRotation?.finish();
   modelRotation = null;
   rotationStatus.textContent = '';
   syncSettingsAvailability();
@@ -1148,7 +1158,7 @@ async function prepareLoadedModel(model, { signal }) {
   state.loaded = true;
   await Promise.all((viewer.model?.materials ?? []).map((material) => material.ensureLoaded()));
   signal.throwIfAborted();
-  modelRotation = new ModelRotation(viewer);
+  modelRotation = new ModelRotation(viewer, onRotationMotionChange);
   modelRotation.set(loadModelRotation(model.id));
   await viewer.updateFraming();
   signal.throwIfAborted();
@@ -1797,6 +1807,7 @@ function modelBoundsDiagonal() {
 }
 
 function captureParameterPreset() {
+  modelRotation.finish();
   const target = viewer.getCameraTarget();
   const center = viewer.getBoundingBoxCenter();
   return {
@@ -1849,6 +1860,7 @@ async function restorePresetCamera(camera, sameModel) {
 
 async function applyParameterPreset(preset) {
   if (!state.loaded || state.exporting || applyingParameterPreset) return;
+  modelRotation.finish();
   const trigger = document.querySelector('#parameterPresetToggle');
   const stageControls = document.querySelectorAll('.stage-actions [data-mode], #openLibrary');
   const restoreFocus = document.activeElement === trigger || document.activeElement === document.body;
@@ -1868,7 +1880,7 @@ async function applyParameterPreset(preset) {
     const { unmatchedMaterials, missingEnvironment, environmentReady } = await renderStudio.applyPresetParameters(preset.studio, sameModel);
     const limitedOutput = restorePresetOutput(preset.output);
     modelRotation.set(preset.modelRotation);
-    finishModelRotation();
+    saveModelRotation(state.selectedModel.id, modelRotation.turns);
     await restorePresetCamera(preset.camera, sameModel);
     const notes = [];
     if (unmatchedVariant) notes.push('未匹配外观变体');
@@ -1925,6 +1937,7 @@ function exportImage() {
 }
 
 async function performExportImage(signal) {
+  modelRotation.finish();
   if (widthInput.valueAsNumber !== state.width || heightInput.valueAsNumber !== state.height) {
     updateDimensions({ reportCorrection: true });
   }

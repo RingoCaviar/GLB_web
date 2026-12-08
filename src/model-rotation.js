@@ -1,7 +1,9 @@
 import { $scene } from '@google/model-viewer/lib/model-viewer-base.js';
-import { Euler, Group, Quaternion, Vector3 } from 'three';
+import { Box3, Euler, Group, Matrix4, Quaternion, Vector3 } from 'three';
 
 const QUARTER_TURN = Math.PI / 2;
+const TURN_DURATION_MS = 420;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ORIGINAL = Object.freeze([0, 0, 0]);
 const axes = {
   X: new Vector3(1, 0, 0),
@@ -12,6 +14,11 @@ const axes = {
 function validTurns(value) {
   return Array.isArray(value) && value.length === 3
     && value.every((turn) => Number.isInteger(turn) && turn >= 0 && turn < 4);
+}
+
+function orientationFor(turns) {
+  const [x, y, z] = turns.map((turn) => turn * QUARTER_TURN);
+  return new Quaternion().setFromEuler(new Euler(x, y, z));
 }
 
 const storageKey = (modelId) => 'glb-viewer:model-rotation:v1:' + modelId;
@@ -55,60 +62,138 @@ function createRotationMounts(model, bakedShadows) {
 }
 
 export class ModelRotation {
-  constructor(viewer) {
+  constructor(viewer, onMotionChange) {
     this.scene = viewer[$scene];
     this.model = this.scene.model;
     this.origin = this.model.position.clone();
     this.originalOrientation = this.model.quaternion.clone();
     this.center = new Vector3().copy(viewer.getBoundingBoxCenter());
-    this.originalSize = new Vector3().copy(viewer.getDimensions());
+    const size = new Vector3().copy(viewer.getDimensions());
+    this.localBounds = new Box3().setFromCenterAndSize(new Vector3(), size);
+    this.shadowDiameter = size.length();
     this.pivotOffset = this.center.clone().sub(this.origin);
+    this.rotatedOffset = new Vector3();
+    this.poseMatrix = new Matrix4();
+    this.inversePoseMatrix = new Matrix4();
     this.rotation = new Quaternion();
     this.turns = ORIGINAL;
     this.mounts = null;
+    this.onMotionChange = onMotionChange;
+    this.queue = [];
+    this.frame = null;
   }
 
   get isOriginal() {
     return this.turns.every((turn) => turn === 0);
   }
 
+  get isAnimating() {
+    return this.frame !== null;
+  }
+
   turn(axis) {
-    // Pre-multiplication keeps the three buttons on fixed scene axes after mixed turns.
-    const next = new Quaternion().setFromAxisAngle(axes[axis], QUARTER_TURN).multiply(this.rotation);
+    // Compose clicks against the requested endpoint, even while its preview is in flight.
+    const next = new Quaternion().setFromAxisAngle(axes[axis], QUARTER_TURN).multiply(orientationFor(this.turns));
     const { x, y, z } = new Euler().setFromQuaternion(next);
-    this.set([x, y, z].map((angle) => (Math.round(angle / QUARTER_TURN) + 4) % 4));
+    this.turns = [x, y, z].map((angle) => (Math.round(angle / QUARTER_TURN) + 4) % 4);
+    this.#moveToTarget(axis);
+  }
+
+  reset() {
+    this.#clearQueue();
+    this.turns = ORIGINAL;
+    this.#moveToTarget('reset');
   }
 
   set(turns = ORIGINAL) {
-    if (!validTurns(turns) || turns.every((turn, index) => turn === this.turns[index])) return;
+    if (!validTurns(turns) || (!this.isAnimating && turns.every((turn, index) => turn === this.turns[index]))) return;
     this.turns = turns;
+    this.#moveToTarget(null);
+  }
+
+  finish() {
+    if (this.isAnimating) this.set(this.turns);
+  }
+
+  #clearQueue() {
+    if (this.isAnimating) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.queue.length = 0;
+  }
+
+  #moveToTarget(control) {
+    const target = orientationFor(this.turns);
+    if (!control || reducedMotion.matches || (!this.isAnimating && this.rotation.angleTo(target) < 1e-7)) {
+      this.#clearQueue();
+      this.#renderPose(target);
+      this.onMotionChange?.(null);
+      return;
+    }
+    this.queue.push({ control, target });
+    if (!this.isAnimating) this.#playNext();
+  }
+
+  #playNext() {
+    const { control, target } = this.queue.shift();
+    const start = this.rotation.clone();
+    const duration = Math.max(120, Math.min(560, TURN_DURATION_MS * start.angleTo(target) / QUARTER_TURN));
+    let firstFrame = true;
+    let startedAt;
+    const tick = (time) => {
+      if (reducedMotion.matches) return this.finish();
+      startedAt ??= time;
+      const progress = Math.min(1, (time - startedAt) / duration);
+      const eased = progress * progress * (3 - 2 * progress);
+      const pose = progress === 1 ? target : this.rotation.slerpQuaternions(start, target, eased);
+      this.#renderPose(pose, progress < 1 || this.queue.length > 0, firstFrame);
+      firstFrame = false;
+      if (progress < 1) this.frame = requestAnimationFrame(tick);
+      else if (this.queue.length) this.#playNext();
+      else {
+        this.frame = null;
+        this.onMotionChange?.(null);
+      }
+    };
+    this.frame = requestAnimationFrame(tick);
+    this.onMotionChange?.(control);
+  }
+
+  #renderPose(pose, moving = false, firstFrame = false) {
     if (!this.mounts) {
       this.mounts = createRotationMounts(this.model, this.scene.bakedShadows);
       this.originalMatrixInverse = this.model.matrix.clone().invert();
     }
-    const [x, y, z] = turns.map((turn) => turn * QUARTER_TURN);
-    this.rotation.setFromEuler(new Euler(x, y, z));
+    this.rotation.copy(pose);
     // Rotate the authored root about the geometry center, including off-origin GLBs.
-    const rotatedOffset = this.pivotOffset.clone().applyQuaternion(this.rotation);
-    this.model.position.copy(this.pivotOffset).sub(rotatedOffset).add(this.origin);
+    this.rotatedOffset.copy(this.pivotOffset).applyQuaternion(this.rotation);
+    this.model.position.copy(this.pivotOffset).sub(this.rotatedOffset).add(this.origin);
     this.model.quaternion.copy(this.rotation).multiply(this.originalOrientation);
     if (this.mounts.length) {
       this.model.updateMatrix();
-      const pose = this.originalMatrixInverse.clone().multiply(this.model.matrix);
-      const inversePose = pose.clone().invert();
+      this.poseMatrix.multiplyMatrices(this.originalMatrixInverse, this.model.matrix);
+      this.inversePoseMatrix.copy(this.poseMatrix).invert();
       for (const { mount, fixed, basis, inverseBasis } of this.mounts) {
         // Express the pose (or its inverse) in the authored parent's coordinates.
-        mount.matrix.copy(inverseBasis).multiply(fixed ? inversePose : pose).multiply(basis);
+        mount.matrix.copy(inverseBasis).multiply(fixed ? this.inversePoseMatrix : this.poseMatrix).multiply(basis);
         mount.matrixWorldNeedsUpdate = true;
       }
     }
-    this.model.updateWorldMatrix(true, true);
-    // Quarter turns permute the original bounds exactly. Rescanning vertices
-    // would reclassify transparent ground shadows in the model's new pose.
-    const size = this.scene.size.copy(this.originalSize).applyQuaternion(this.rotation);
-    size.set(Math.abs(size.x), Math.abs(size.y), Math.abs(size.z));
-    this.scene.boundingBox.setFromCenterAndSize(this.center, size);
-    this.scene.updateShadow();
+    this.model.updateWorldMatrix(true, !moving);
+    const { boundingBox, size, shadow } = this.scene;
+    if (firstFrame && shadow) {
+      // Fit the shadow map to the entire arc once to avoid reallocating GPU targets on each frame.
+      size.setScalar(this.shadowDiameter);
+      boundingBox.setFromCenterAndSize(this.center, size);
+      this.scene.updateShadow();
+    }
+    // Rotate all eight original corners. At intermediate angles the three extents are not a permutation.
+    boundingBox.copy(this.localBounds).applyMatrix4(this.poseMatrix.makeRotationFromQuaternion(pose)).translate(this.center);
+    boundingBox.getSize(size);
+    if (moving && shadow) {
+      const axis = this.scene.element.arPlacement === 'wall' ? 'z' : 'y';
+      shadow.position[axis] = boundingBox.min[axis];
+      this.scene.queueShadowRender();
+    } else if (!moving) this.scene.updateShadow();
     this.scene.queueRender();
   }
 }
