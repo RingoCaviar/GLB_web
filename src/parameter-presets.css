@@ -1,15 +1,13 @@
-#parameterPresetToggle { margin-inline-start: 4px; }
-#parameterPresetToggle::before {
-  position: absolute;
-  inset: 12px auto 12px -5px;
-  width: 1px;
-  background: var(--panel-divider);
-  content: '';
+#parameterPresetToggle {
+  padding-inline: 6px;
+  border: 1px solid var(--panel-control-border);
+  border-radius: 8px;
 }
 #parameterPresetToggle:disabled { opacity: .45; cursor: default; }
 .model-panel:has(.parameter-presets:popover-open) #parameterPresetToggle {
   color: var(--panel-accent);
-  background: color-mix(in srgb, var(--panel-accent) 12%, var(--panel-surface));
+  border-color: var(--panel-accent);
+  background: var(--panel-selected);
 }
 
 .parameter-preset-chevron {

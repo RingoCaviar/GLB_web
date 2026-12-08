@@ -246,13 +246,15 @@ document.querySelector('#app').innerHTML = `
     <aside class="panel" aria-label="预览与图片设置">
       <div class="model-panel" id="modelPanel">
         <nav class="settings-category-navigation" aria-label="模型参数">
-          ${settingsCategoryButton('camera', '相机')}
-          ${settingsCategoryButton('rotation', '旋转')}
-          ${settingsCategoryButton('post', '后处理')}
-          ${settingsCategoryButton('lighting', '灯光')}
-          ${settingsCategoryButton('material', '材质')}
+          <div class="settings-categories" role="group" aria-label="参数分类">
+            ${settingsCategoryButton('camera', '相机')}
+            ${settingsCategoryButton('rotation', '旋转')}
+            ${settingsCategoryButton('post', '后处理')}
+            ${settingsCategoryButton('lighting', '灯光')}
+            ${settingsCategoryButton('material', '材质')}
+            <span class="category-indicator" aria-hidden="true"></span>
+          </div>
           ${parameterPresetTrigger}
-          <span class="category-indicator" aria-hidden="true"></span>
         </nav>
         ${parameterPresetPanel}
         <div class="model-panel-scroll">
@@ -494,7 +496,9 @@ const modelPanelScroll = modelPanel.querySelector('.model-panel-scroll');
 const exportSettings = modelPanel.querySelector('#exportSettings');
 const compactSettingsLayout = matchMedia('(max-width: 980px), (max-height: 620px)');
 const modelPanelEmpty = modelPanel.querySelector('#modelPanelEmpty');
-const settingsCategoryButtons = [...modelPanel.querySelectorAll('[data-settings-toggle]')];
+const settingsCategories = modelPanel.querySelector('.settings-categories');
+const categoryIndicator = settingsCategories.querySelector('.category-indicator');
+const settingsCategoryButtons = [...settingsCategories.querySelectorAll('[data-settings-toggle]')];
 const settingsCategoryPanels = [...modelPanel.querySelectorAll('[data-settings-category-panel]')];
 let activeSettingsCategory = null;
 let previewCaptureActive = false;
@@ -555,13 +559,22 @@ function setPreviewCaptureActive(active) {
   syncSettingsAvailability();
 }
 
+function alignCategoryIndicator() {
+  const activeButton = settingsCategories.querySelector('[aria-expanded="true"]');
+  if (!activeButton) return;
+  const { left, width } = activeButton.getBoundingClientRect();
+  if (!width) return;
+  const origin = settingsCategories.getBoundingClientRect().left + settingsCategories.clientLeft;
+  categoryIndicator.style.width = `${width}px`;
+  categoryIndicator.style.transform = `translateX(${left - origin}px)`;
+}
+
 function setActiveSettingsCategory(category) {
   activeSettingsCategory = category;
-  const index = settingsCategoryButtons.findIndex((button) => button.dataset.settingsToggle === category);
-  modelPanel.style.setProperty('--active-category-index', String(Math.max(index, 0)));
   for (const button of settingsCategoryButtons) {
     button.setAttribute('aria-expanded', String(button.dataset.settingsToggle === category));
   }
+  alignCategoryIndicator();
   syncSettingsAvailability();
   modelPanelEmpty.hidden = category !== null;
 }
@@ -572,7 +585,9 @@ function firstSettingsControl(panel) {
     .find((control) => control.getClientRects().length) ?? null;
 }
 
+const categoryResizeObserver = new ResizeObserver(alignCategoryIndicator);
 for (const button of settingsCategoryButtons) {
+  categoryResizeObserver.observe(button);
   button.addEventListener('click', (event) => {
     if (modelPanelScroll.contains(document.activeElement)) button.focus({ preventScroll: true });
     const category = button.dataset.settingsToggle;

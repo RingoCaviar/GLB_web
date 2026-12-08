@@ -48,8 +48,10 @@ async function assertReachable(locator, { minimumHeight = 0, minimumWidth = 0 } 
     return { x, y, width, height, insideViewport, reachesCenter };
   });
   assert.ok(box.insideViewport && box.reachesCenter, String(locator) + ' 应完整可见且不被遮挡 ' + JSON.stringify(box));
-  assert.ok(box.height >= minimumHeight, String(locator) + ' 触控高度应至少为 ' + minimumHeight + ' px');
-  assert.ok(box.width >= minimumWidth, String(locator) + ' 触控宽度应至少为 ' + minimumWidth + ' px');
+  // During the panel's translateY animation Chromium can report a 44px box as 43.99997px.
+  const roundingError = 0.001;
+  assert.ok(box.height + roundingError >= minimumHeight, String(locator) + ' 触控高度应至少为 ' + minimumHeight + ' px，实测 ' + box.height);
+  assert.ok(box.width + roundingError >= minimumWidth, String(locator) + ' 触控宽度应至少为 ' + minimumWidth + ' px，实测 ' + box.width);
 }
 
 async function assertExportAction(page) {
@@ -64,6 +66,35 @@ async function assertExportAction(page) {
 async function assertCategoryNavigation(page) {
   for (const id of categoryIds) await assertReachable(page.locator('#settings-toggle-' + id), { minimumHeight: 44, minimumWidth: 44 });
   await assertReachable(page.locator('#parameterPresetToggle'), { minimumHeight: 44, minimumWidth: 44 });
+
+  const layout = await page.locator('.settings-categories').evaluate((group) => {
+    const buttons = [...group.querySelectorAll('button')];
+    const preset = document.querySelector('#parameterPresetToggle').getBoundingClientRect();
+    const bounds = group.getBoundingClientRect();
+    const separated = buttons.slice(1).every((button) => {
+      const rule = getComputedStyle(button, '::before');
+      return rule.borderInlineStartStyle === 'solid' && parseFloat(rule.borderInlineStartWidth) >= 1 &&
+        parseFloat(rule.height) >= 12 && rule.borderInlineStartColor !== getComputedStyle(group).backgroundColor;
+    });
+    const padded = buttons.every((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const text = range.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      return text.left - box.left >= 4 && box.right - text.right >= 4;
+    });
+    return { separated, padded, gap: preset.left - bounds.right, topOffset: preset.top - bounds.top };
+  });
+  assert.ok(layout.separated && layout.padded, '相邻分类应有可见分隔线，每个标签两侧都应有留白');
+  assert.ok(layout.gap >= 8 && Math.abs(layout.topOffset) < 1, '预设菜单应与分类同行并留足组间距');
+}
+
+async function assertCategoryIndicatorAligned(page) {
+  await page.waitForFunction(() => {
+    const indicator = document.querySelector('.category-indicator').getBoundingClientRect();
+    const active = document.querySelector('[data-settings-toggle][aria-expanded="true"]').getBoundingClientRect();
+    return Math.abs(indicator.left - active.left) < 1 && Math.abs(indicator.right - active.right) < 1;
+  }, null, { timeout: 3000 });
 }
 
 async function readPinnedExportLayout(page) {
@@ -145,11 +176,14 @@ try {
         assert.ok(fullRow, 'SSAO 滑杆应在数值下方占满整行');
       }
     }
-    await page.waitForFunction(() => {
-      const indicator = document.querySelector('.category-indicator').getBoundingClientRect();
-      const active = document.querySelector('[data-settings-toggle][aria-expanded="true"]').getBoundingClientRect();
-      return Math.abs(indicator.left - active.left) < 1 && Math.abs(indicator.right - active.right) < 1;
-    }, null, { timeout: 3000 });
+    await assertCategoryIndicatorAligned(page);
+    if (tab === post) {
+      const originalViewport = page.viewportSize();
+      await page.setViewportSize({ ...originalViewport, width: 1440 });
+      await assertCategoryIndicatorAligned(page);
+      await page.setViewportSize(originalViewport);
+      await assertCategoryIndicatorAligned(page);
+    }
   }
   await rotation.press('Enter');
   const axisButtons = page.locator('#modelPanel [data-rotation-axis]');

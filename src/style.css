@@ -267,29 +267,36 @@ body[data-theme="light"] .panel {
 }
 .model-panel ::selection { color: var(--panel-on-accent); background: var(--panel-accent); }
 .settings-category-navigation {
-  position: relative;
   display: grid;
   flex: none;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
-  align-items: center;
-  gap: var(--panel-space-1);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--panel-space-2);
   padding-block: var(--panel-space-2);
-  /* Leave room for five 44px categories and the preset menu in a narrow panel. */
-  padding-inline: clamp(4px, calc((100% - 296px) / 2), var(--panel-inset));
+  /* Reserve space for all six touch targets before widening the outer gutters. */
+  padding-inline: clamp(var(--panel-space-1), calc((100% - 300px) / 2), var(--panel-space-4));
   border-bottom: 1px solid var(--panel-divider);
   background: var(--panel-base);
+}
+.settings-categories {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--panel-divider);
+  border-radius: 8px;
+  background: var(--panel-surface);
 }
 .settings-category-button {
   position: relative;
   display: flex;
   min-height: 44px;
-  min-width: 0;
+  min-width: 44px;
   align-items: center;
   justify-content: center;
   gap: var(--panel-space-1);
-  padding: 0 4px;
+  padding: 0 var(--panel-space-1);
   border: 0;
-  border-radius: 7px;
   color: var(--panel-muted);
   background: transparent;
   font-size: 14px;
@@ -299,21 +306,33 @@ body[data-theme="light"] .panel {
   cursor: pointer;
   transition: color .16s ease, background-color .16s ease;
 }
-.settings-category-button:hover:not(:disabled) { color: var(--panel-control-ink); background: var(--panel-surface); }
+.settings-categories .settings-category-button { z-index: 1; flex: 1 1 auto; }
+.settings-categories button + button::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  height: var(--panel-space-4);
+  border-inline-start: 1px solid var(--panel-control-border);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.settings-category-button:enabled:hover:not([aria-expanded="true"]) {
+  color: var(--panel-control-ink);
+  background: color-mix(in srgb, var(--panel-control-ink) 7%, var(--panel-surface));
+}
 .settings-category-button:focus-visible { outline-offset: -3px; }
 .settings-category-button[aria-expanded="true"] { color: var(--panel-accent); }
 .category-indicator {
   position: absolute;
-  grid-column: 1 / 2;
-  inset-inline: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--panel-accent);
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--panel-selected);
+  border-bottom: 2px solid var(--panel-accent);
   pointer-events: none;
-  transform: translateX(calc(var(--active-category-index, 0) * (100% + var(--panel-space-1))));
 }
-.settings-category-navigation:not(:has([data-settings-toggle][aria-expanded="true"])) .category-indicator { opacity: 0; }
-.settings-category-button[data-settings-toggle]:active { background: var(--parameter-control); }
+.settings-categories:not(:has([aria-expanded="true"])) .category-indicator { opacity: 0; }
+.settings-category-button[data-settings-toggle]:active { background: color-mix(in srgb, var(--panel-accent) 12%, transparent); }
 .model-panel-scroll { position: relative; flex: 1 1 72px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 8px 0; scrollbar-width: thin; scrollbar-gutter: stable; }
 .model-panel-empty { margin: 18px var(--panel-inset); color: var(--panel-muted); font-size: 14px; }
 .settings-category-panel > .settings-category-panel-inner > .panel-section { margin: 0; padding: var(--panel-space-6) var(--panel-inset); border: 0; }
@@ -761,7 +780,7 @@ body[data-theme="light"] .model-panel .secondary-button:hover:not(:disabled) { b
 }
 
 @media (any-pointer: coarse) {
-  .settings-category-navigation { padding-block: 2px; }
+  .settings-category-navigation { padding-block: var(--panel-space-1); }
   .model-panel .parameter-reset { width: 44px; height: 44px; flex-basis: 44px; }
   .model-panel .switch-control { width: 44px; height: 44px; flex-basis: 44px; }
   .model-panel :is(.model-panel-scroll .secondary-button, .select-row select, .environment-picker-toggle, .studio-range input[type="range"]) { min-height: 44px; }
@@ -773,7 +792,7 @@ body[data-theme="light"] .model-panel .secondary-button:hover:not(:disabled) { b
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .category-indicator { transition: transform var(--panel-motion-enter) var(--panel-ease); }
+  .category-indicator { transition: transform var(--panel-motion-enter) var(--panel-ease), width var(--panel-motion-enter) var(--panel-ease); }
   .settings-category-panel:not([hidden]) > .settings-category-panel-inner,
   .export-section[open] > .resolution-controls { animation: panel-disclose var(--panel-motion-enter) var(--panel-ease); }
   .parameter-presets:popover-open { animation: panel-disclose var(--panel-motion-enter) var(--panel-ease); }
