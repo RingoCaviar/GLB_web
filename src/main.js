@@ -298,7 +298,10 @@ document.querySelector('#app').innerHTML = `
           </div>
         </div>
         <details class="panel-section export-section" id="exportSettings">
-          <summary class="export-heading" id="exportHeading">导出设置</summary>
+          <summary class="export-heading" id="exportHeading">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/></svg>
+            导出设置
+          </summary>
           <div class="resolution-controls" role="group" aria-label="分辨率与比例">
             <div class="resolution-select-grid">
               <label class="select-row compact-select-row" for="resolutionPreset">

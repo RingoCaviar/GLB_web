@@ -120,6 +120,17 @@ async function assertMinimumFontSize(locator, size) {
   assert.ok(sizes.every((value) => value >= size), String(locator) + ' 的字号应至少为 ' + size + ' px');
 }
 
+async function assertExportSectionStyle(page) {
+  await page.waitForFunction(() => {
+    const style = (selector) => getComputedStyle(document.querySelector(selector));
+    const section = style('#exportSettings');
+    return section.borderTopStyle === 'solid' && parseFloat(section.borderTopWidth) >= 2 &&
+      section.borderTopColor !== section.backgroundColor && section.backgroundColor !== style('#modelPanel').backgroundColor &&
+      section.backgroundColor === style('#exportHeading').backgroundColor &&
+      section.backgroundColor === style('.model-export-footer').backgroundColor;
+  }, null, { timeout: 3000 });
+}
+
 let browser;
 try {
   browser = await chromium.launch({
@@ -147,6 +158,26 @@ try {
   const panelScroll = page.locator('.model-panel-scroll');
 
   assert.equal(await camera.getAttribute('aria-expanded'), 'true');
+  const visibleCameraOptions = await page.locator('.camera-section > :is(.control-row, .camera-correction)').evaluateAll((rows) => {
+    const viewport = document.querySelector('.model-panel-scroll').getBoundingClientRect();
+    return rows.filter((row) => {
+      const bounds = row.getBoundingClientRect();
+      return bounds.height > 0 && bounds.top >= viewport.top && bounds.bottom <= viewport.bottom;
+    }).length;
+  });
+  assert.ok(visibleCameraOptions >= 6, '1280 × 720 展开导出设置时，首屏应能完整显示六项相机参数');
+  const radiusFits = await page.locator('#radiusNumber').evaluate((input) => {
+    const original = input.value;
+    input.value = '0.345248';
+    const fits = input.scrollWidth <= input.clientWidth + 1;
+    input.value = original;
+    return fits;
+  });
+  assert.ok(radiusFits, '精确输入框应能完整显示六位小数的相机距离');
+  await assertExportSectionStyle(page);
+  await page.locator('#themeToggle').click();
+  await assertExportSectionStyle(page);
+  await page.locator('#themeToggle').click();
   for (const selector of ['#resolutionPreset', '#resolutionAspect', '#transparentToggle', '#backgroundColor']) {
     const control = page.locator(selector);
     await assertReachable(control);
@@ -363,6 +394,7 @@ try {
     const mobilePinnedLayout = await readPinnedExportLayout(mobile);
     assert.equal(await mobileCamera.getAttribute('aria-expanded'), 'true');
     await assertReachable(mobileFov, { minimumHeight: 44 });
+    await assertReachable(mobile.locator('#fovRange'), { minimumHeight: 44, minimumWidth: 100 });
 
     const tip = mobile.locator('#gestureTip');
     assert.match(await tip.innerText(), /单指拖动旋转.*双指捏合缩放/);

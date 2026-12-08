@@ -1,20 +1,55 @@
-.export-section {
-  --export-warning: #f2bb80;
+.export-section { --export-warning: #f2bb80; }
+
+.model-panel > .panel-section.export-section {
   flex: 0 1 auto;
-  min-block-size: 49px;
+  min-block-size: 46px;
   max-block-size: 44%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-block-start: 48px;
+  scroll-padding-block-start: 44px;
   scrollbar-width: thin;
   scrollbar-gutter: stable;
-  padding: 0 var(--panel-inset) 4px;
-  border-color: var(--panel-divider);
-  background: var(--panel-surface);
+  padding: 0 var(--panel-inset);
+  border: 0;
+  border-block-start: 2px solid var(--export-edge);
+  background: var(--export-surface);
 }
 
 body[data-theme="light"] .export-section {
   --export-warning: #854719;
+}
+
+.resolution-controls {
+  display: grid;
+  gap: var(--panel-space-1);
+  margin-bottom: var(--panel-space-1);
+  container: export-fields / inline-size;
+}
+
+.resolution-select-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--panel-space-3);
+}
+
+.panel .resolution-select-grid .compact-select-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.panel .compact-select-row strong { font-size: 13px; }
+.export-section .select-row select { width: 174px; max-width: 62%; }
+.export-section .compact-select-row select { width: 100%; min-width: 0; max-width: none; min-height: 36px; }
+
+@container export-fields (min-width: 18rem) {
+  .panel .resolution-select-grid .compact-select-row {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+  }
 }
 
 .model-panel .export-section :is(.select-row select, .color-control input) {
@@ -30,16 +65,18 @@ body[data-theme="light"] .export-section {
   display: flex;
   min-block-size: 44px;
   align-items: center;
-  justify-content: space-between;
-  padding-block: 12px;
+  gap: var(--panel-space-2);
+  padding-block: var(--panel-space-1);
   color: var(--panel-control-ink);
-  background: var(--panel-surface);
-  font-size: 18px;
+  background: var(--export-surface);
+  font-size: 17px;
   font-weight: 650;
   line-height: 1.35;
   list-style: none;
   cursor: pointer;
 }
+.export-heading svg { width: 18px; height: 18px; flex: none; color: var(--panel-accent); }
+.export-heading::after { margin-inline-start: auto; }
 
 .export-heading:hover { color: var(--panel-accent); }
 .model-panel .export-heading:focus-visible { outline-offset: -2px; }
@@ -50,11 +87,11 @@ body[data-theme="light"] .export-section {
   align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 .model-panel .export-background-controls > :is(.switch-row, .color-row) {
-  min-height: 36px;
+  min-height: 32px;
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -65,7 +102,7 @@ body[data-theme="light"] .export-section {
 
 .export-dimension {
   display: grid;
-  gap: 5px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -108,10 +145,6 @@ body[data-theme="light"] .export-section {
   position: absolute;
 }
 
-.export-background-help {
-  margin-bottom: 8px;
-}
-
 .export-section .switch-row strong > label {
   cursor: pointer;
 }
@@ -122,7 +155,7 @@ body[data-theme="light"] .export-section {
 }
 
 .export-advanced {
-  margin-top: 8px;
+  margin-top: var(--panel-space-1);
   border-top: 1px solid var(--panel-divider);
 }
 
@@ -130,7 +163,7 @@ body[data-theme="light"] .export-section {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
+  min-height: 34px;
   padding: 4px 4px 4px 0;
   cursor: pointer;
   font-size: 13px;
@@ -171,14 +204,14 @@ body[data-theme="light"] .export-section {
 }
 
 .export-section .export-advanced .select-row {
-  margin: 8px 0 0;
+  margin: var(--panel-space-1) 0 0;
   padding: 0;
   border: 0;
 }
 
 .export-section .export-capability {
-  margin: 12px 0 0;
-  padding-top: 10px;
+  margin: var(--panel-space-2) 0;
+  padding-top: var(--panel-space-1);
   border-top: 1px solid var(--panel-divider);
 }
 
@@ -194,6 +227,6 @@ body[data-theme="light"] .export-section {
 }
 
 @media (max-width: 480px) {
-  .export-section { max-block-size: 35%; }
+  .model-panel > .panel-section.export-section { max-block-size: 35%; }
   .export-background-controls .color-control code { display: none; }
 }
