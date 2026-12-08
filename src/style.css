@@ -546,7 +546,7 @@ em { padding-right: 7px; color: #6f7a85; font-size: 11px; font-style: normal; }
 .collapsible-parameter-group { margin: 3px 0 18px; border: 1px solid #2c333b; border-radius: 8px; }
 .collapsible-parameter-group summary { display: flex; padding: 10px 12px; align-items: center; justify-content: space-between; color: #9fa8b2; cursor: pointer; font-size: 11px; }
 .collapsible-parameter-group[open] summary { margin-bottom: 13px; border-bottom: 1px solid #2c333b; }
-.collapsible-parameter-group #environmentRotationControl { padding: 0 12px; }
+.collapsible-parameter-group #advancedLightingControls { padding: 0 12px; }
 .material-controls:empty { display: none; }
 .texture-channels { margin-bottom: 19px; }
 .texture-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; }

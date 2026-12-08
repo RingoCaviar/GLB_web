@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   clampStudioParameter, countChangedStudioParameters, formatStudioParameter,
-  isStudioParameterChanged, resetStudioParameter, studioNumericParameters, studioParameter, studioParameters,
+  isStudioParameterChanged, resetStudioParameter, studioNumericParameters, studioParameter,
   visibleStudioParameters,
 } from '../src/render-studio-parameters.js';
 import { createCoalescedWriter } from '../src/coalesced-writer.js';
@@ -11,8 +11,8 @@ assert.equal(exposure.key, 'exposure');
 assert.equal(clampStudioParameter(exposure, 99, 1), 3);
 assert.equal(clampStudioParameter(exposure, 'bad', 1), 1);
 assert.equal(formatStudioParameter(exposure, 1.5), '1.50');
-assert.equal(studioParameters('rotation').length, 3);
-assert.deepEqual(studioNumericParameters('lighting').map(({ key }) => key), ['exposure', 'shadowIntensity', 'shadowSoftness']);
+assert.deepEqual(studioNumericParameters('lighting-advanced').map(({ key }) => key), ['shadowIntensity', 'shadowSoftness', 'environmentRotationX', 'environmentRotationZ']);
+assert.deepEqual(studioNumericParameters('lighting').map(({ key }) => key), ['environmentRotationY', 'exposure']);
 assert.deepEqual(studioNumericParameters('material-basic').map(({ key }) => key), ['metallic', 'roughness', 'normalStrength', 'emissiveStrength']);
 const baseline = { exposure: 1, shadowIntensity: 0.75, shadowSoftness: 0.9 };
 const current = { ...baseline, exposure: 1.5 };

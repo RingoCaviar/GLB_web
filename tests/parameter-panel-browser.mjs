@@ -325,7 +325,18 @@ try {
   const currentEnvironment = page.locator('#environmentCurrent');
   assert.equal(await currentEnvironment.locator('img').count(), 0, '当前中性环境也不应显示图片');
   assert.match(await currentEnvironment.innerText(), /无 HDRI/);
-  await assertMinimumFontSize(page.locator('#environmentStatus, #environmentCurrent strong, [data-adjusted-count="lighting"], [data-adjusted-count="rotation"]'), 12);
+  const advancedLighting = page.locator('details').filter({ has: page.locator('#advancedLightingControls') });
+  assert.ok(await page.locator('#studioEnvironmentRotationY').isVisible());
+  assert.equal(await advancedLighting.evaluate((details) => details.open), false);
+  for (const id of ['studioShadowIntensity', 'studioShadowSoftness']) {
+    assert.ok(await advancedLighting.locator('#' + id).isHidden());
+  }
+  await advancedLighting.locator('summary').click();
+  for (const id of ['studioShadowIntensity', 'studioShadowSoftness']) {
+    assert.ok(await advancedLighting.locator('#' + id).isVisible());
+  }
+  await advancedLighting.locator('summary').click();
+  await assertMinimumFontSize(page.locator('#environmentStatus, #environmentCurrent strong, [data-adjusted-count="lighting"], [data-adjusted-count="lighting-advanced"]'), 12);
 
   const save = page.getByRole('button', { name: '设为项目默认光照' });
   const saveScope = page.locator('#projectLightingScope');

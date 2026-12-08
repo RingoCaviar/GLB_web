@@ -258,7 +258,7 @@ export function studioPanelTemplate() {
             <span class="switch-control"><input id="environmentPreview" type="checkbox" role="switch" aria-label="预览 HDRI 背景" aria-describedby="environmentPreviewHelp" checked><i></i></span>
           </label>
           <section class="parameter-group"><div class="parameter-group-heading"><strong>照明</strong><small data-adjusted-count="lighting">已调整 0 项</small></div><div id="lightingControls"></div></section>
-          <details class="parameter-group collapsible-parameter-group"><summary>环境方向 <small data-adjusted-count="rotation">已调整 0 项</small></summary><div id="environmentRotationControl"></div></details>
+          <details class="parameter-group collapsible-parameter-group"><summary>阴影与环境方向 <small data-adjusted-count="lighting-advanced">已调整 0 项</small></summary><div id="advancedLightingControls"></div></details>
           <div class="studio-actions lighting-actions">
             <button class="secondary-button" id="resetLighting" type="button">重置环境与光照</button>
             <button class="secondary-button" id="saveDefaultLighting" type="button" aria-describedby="projectLightingScope" aria-controls="projectLightingConfirmation" aria-expanded="false" disabled>设为项目默认光照</button>
@@ -365,7 +365,7 @@ export class RenderStudio {
       200,
     );
     root.querySelector('#lightingControls').innerHTML = studioNumericParameters('lighting').map(rangeMarkup).join('');
-    root.querySelector('#environmentRotationControl').innerHTML = studioNumericParameters('rotation').map(rangeMarkup).join('');
+    root.querySelector('#advancedLightingControls').innerHTML = studioNumericParameters('lighting-advanced').map(rangeMarkup).join('');
     this.bindLighting();
     this.bindRealtimePostprocessing();
     const materialSelect = root.querySelector('#materialSelect');
@@ -535,7 +535,7 @@ export class RenderStudio {
       this.lighting[parameter.key] = value;
       setPanelRange(range, value);
       number.value = formatStudioParameter(parameter, value);
-      if (parameter.group === 'rotation') applyEnvironmentRotation(this.viewer, this.lighting);
+      if (parameter.rotatesEnvironment) applyEnvironmentRotation(this.viewer, this.lighting);
       else this.viewer[parameter.key] = value;
       this.persist();
       this.updateResetButtons();
@@ -547,7 +547,7 @@ export class RenderStudio {
   }
 
   globalAppearanceParameters(kind = 'number') {
-    const groups = ['lighting', 'rotation'];
+    const groups = ['lighting', 'lighting-advanced'];
     return groups.flatMap((group) => kind === 'number' ? studioNumericParameters(group) : studioParameters(group));
   }
 
@@ -658,7 +658,7 @@ export class RenderStudio {
   }
 
   updateGroupAdjustmentCounts() {
-    for (const group of ['lighting', 'rotation']) {
+    for (const group of ['lighting', 'lighting-advanced']) {
       const target = this.root.querySelector(`[data-adjusted-count="${group}"]`);
       if (target) target.textContent = `已调整 ${countChangedStudioParameters(this.lighting, this.defaultLighting, group)} 项`;
     }
