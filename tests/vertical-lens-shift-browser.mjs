@@ -92,6 +92,22 @@ try {
   assert.ok(await meanPixelDifference(dataUrlBuffer(zeroPng), dataUrlBuffer(positivePng)) > 3,
     'PNG 应使用与预览相同的垂直镜头偏移状态');
 
+  const correction = page.locator('#buildingCorrection');
+  assert.ok(await correction.isChecked(), '改变垂直偏移应保留校正');
+  const viewerBox = await page.locator('#modelViewer').boundingBox();
+  const x = viewerBox.x + viewerBox.width / 2;
+  const y = viewerBox.y + viewerBox.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector('#buildingCorrection').checked);
+  await correction.click();
+  const pitch = page.locator('#phiNumber');
+  const nextPitch = Number(await pitch.inputValue()) < 90 ? 100 : 80;
+  await pitch.fill(String(nextPitch));
+  await pitch.press('Tab');
+  assert.equal(await correction.isChecked(), false, '修改俯仰角应关闭校正');
   console.log('vertical lens shift browser pixel tests passed');
 } finally {
   await browser?.close();

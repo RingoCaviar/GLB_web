@@ -272,7 +272,7 @@ document.querySelector('#app').innerHTML = `
                   <h3 class="camera-group-heading">透视校正</h3>
                   ${controlTemplate('垂直镜头偏移', 'verticalShift', -50, 50, 1, '%', '百分比')}
                   <label class="switch-row camera-correction" for="buildingCorrection">
-                    <span><strong>建筑透视校正</strong><small id="buildingCorrectionHelp">保持相机角度，使画面中的竖直线平行。</small></span>
+                    <span><strong>建筑透视校正</strong><small id="buildingCorrectionHelp">使当前视角的竖直线平行。改变观察角度后自动关闭。</small></span>
                     <span class="switch-control"><input id="buildingCorrection" type="checkbox" role="switch" aria-label="建筑透视校正" aria-describedby="buildingCorrectionHelp"><i aria-hidden="true"></i></span>
                   </label>
                   <div class="camera-reset-actions">
@@ -1433,6 +1433,18 @@ function showFocalLength(verticalFov) {
   focalLengthTimeout = setTimeout(() => focalLengthHint.classList.remove('visible'), 800);
 }
 
+function disableCorrectionOnAngleChange(theta, phi) {
+  if (!state.buildingCorrection) return;
+  const thetaDelta = (theta - state.theta) % 360;
+  if (Math.min(Math.abs(thetaDelta), 360 - Math.abs(thetaDelta)) < 1e-6 &&
+      Math.abs(phi - state.phi) < 1e-6) return;
+  state.buildingCorrection = false;
+  document.querySelector('#buildingCorrection').checked = false;
+  applyLensProjection(viewer, state);
+  saveSharedCameraFraming(state);
+  showCameraMessage('观察角度已改变，建筑透视校正已关闭。', 'success');
+}
+
 ['theta', 'phi', 'radius', 'fov', 'verticalShift'].forEach((id) => {
   const range = document.querySelector(`#${id}Range`);
   const number = document.querySelector(`#${id}Number`);
@@ -1447,6 +1459,8 @@ function showFocalLength(verticalFov) {
       ? Math.max(minimum, numericValue)
       : clamp(numericValue, Number(range.min), Number(range.max));
     if (id === 'verticalShift') value /= 100;
+    if (id === 'theta') disableCorrectionOnAngleChange(value, state.phi);
+    if (id === 'phi') disableCorrectionOnAngleChange(state.theta, value);
     if (value !== state[id]) clearCameraResetUndo();
     if (id === 'fov' && value !== state.fov) {
       const resolved = resolveFovChange({
@@ -1491,6 +1505,8 @@ viewer.addEventListener('camera-change', (event) => {
   // Programmatic interpolation reports transient values. Only direct user
   // interaction is allowed to replace the stable camera goal state.
   if (event.detail.source !== 'user-interaction') return;
+  const orbit = viewer.getCameraOrbit();
+  disableCorrectionOnAngleChange(orbit.theta * 180 / Math.PI, orbit.phi * 180 / Math.PI);
   clearCameraResetUndo();
   cancelAnimationFrame(cameraSyncFrame);
   cameraSyncFrame = requestAnimationFrame(syncCameraFromViewer);
