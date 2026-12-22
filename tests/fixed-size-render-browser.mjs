@@ -92,6 +92,21 @@ try {
     assert.ok(download.suggestedFilename().includes(`_${width}x${height}_`), '文件名应使用实际渲染尺寸');
   }
 
+  await setDimensions(384, 384);
+  const pitch = page.locator('#phiNumber');
+  await pitch.fill('60');
+  await pitch.press('Tab');
+  async function exportPixels() {
+    const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()]);
+    return sharp(await download.path()).removeAlpha().raw().toBuffer();
+  }
+  const original = await exportPixels();
+  await page.locator('#buildingCorrection').check();
+  const corrected = await exportPixels();
+  const difference = corrected.reduce((sum, value, i) => sum + Math.abs(value - original[i]), 0);
+  assert.ok(difference / corrected.length > 1, `开启透视校正应改变导出 PNG，平均像素差 ${difference / corrected.length}`);
+  await page.locator('#buildingCorrection').uncheck();
+
   await widthInput.fill('63');
   await widthInput.press('Tab');
   assert.equal(await widthInput.inputValue(), '64', '低于尺寸下限的值应调整到 64 px');

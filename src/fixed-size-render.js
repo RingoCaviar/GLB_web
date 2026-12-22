@@ -16,22 +16,17 @@ export function renderFixedSizeImage(viewer, options) {
     beginTextureDetail: beginExportTextureDetail,
     beginPreviewEffectsPause: pauseRealtimePostprocessing,
     createCameraFramingSession(target, framing) {
-      return {
-        async apply(dimensions) {
-          await applyViewerCameraFraming(target, framing, {
-            immediate: true,
-            applyProjection: () => applyVerticalLensShift(target, framing.verticalShift, dimensions, framing.buildingCorrection),
-          });
-        },
-        async restore() {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-          await target.updateComplete;
-          await applyViewerCameraFraming(target, framing, {
-            immediate: true,
-            applyProjection: () => applyVerticalLensShift(target, framing.verticalShift, {}, framing.buildingCorrection),
-          });
-        },
-      };
+      async function apply(dimensions) {
+        // model-viewer rebuilds the projection in ResizeObserver, after the
+        // first animation frame. Apply the correction on the following frame.
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await target.updateComplete;
+        await applyViewerCameraFraming(target, framing, {
+          immediate: true,
+          applyProjection: () => applyVerticalLensShift(target, framing.verticalShift, dimensions, framing.buildingCorrection),
+        });
+      }
+      return { apply, restore: () => apply({}) };
     },
     readDrawingBuffer(viewer) {
       const context = viewer[$renderer]?.threeRenderer?.getContext?.();
